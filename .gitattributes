@@ -1,0 +1,3 @@
+*.nirq binary
+app/src/main/assets/r210/examples/*.csv text eol=lf
+app/src/main/assets/r210/model.properties text eol=lf
