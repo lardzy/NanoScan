@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
+import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -17,7 +18,8 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import java.io.File;
+import com.gttcgf.nanoscan.data.repository.UserSessionRepository;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -29,6 +31,7 @@ public class UserProfileActivity extends AppCompatActivity {
     private List<UserProfileFunctionItem> functionItems = new ArrayList<>();
     private UserProfileFunctionAdapter adapter;
     private Context mContext;
+    private UserSessionRepository userSessionRepository;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -36,6 +39,7 @@ public class UserProfileActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_user_profile);
         mContext = getApplicationContext();
+        userSessionRepository = new UserSessionRepository(this);
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
@@ -58,6 +62,7 @@ public class UserProfileActivity extends AppCompatActivity {
     private void initialComponent() {
         tv_account = findViewById(R.id.tv_account);
         rv_functions = findViewById(R.id.rv_functions);
+        findViewById(R.id.profile_back).setOnClickListener(view -> finish());
 
         tv_account.setText(getString(R.string.user_profile_account, userAccount));
         rv_functions.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false));
@@ -76,17 +81,37 @@ public class UserProfileActivity extends AppCompatActivity {
                         break;
                     case 2:
                         // 执行登出逻辑
-                        LoginActivity.userLoggedIn = false;
-                        SharedPreferences.Editor editor = sharedPreferences.edit();
-                        editor.putString(getString(R.string.pref_user_token), "");
-                        editor.putString(getString(R.string.pref_user_password), "");
-                        editor.apply();
-                        finish(); // 关闭当前活动，以防用户返回到这个界面
+                        userSessionRepository.markUserLoggedOut();
+                        Intent loginIntent = new Intent(UserProfileActivity.this, LoginActivity.class);
+                        loginIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                        startActivity(loginIntent);
+                        finish();
                         break;
                 }
             }
         });
         rv_functions.setAdapter(adapter);
+        playEntranceAnimation();
 
+    }
+
+    private void playEntranceAnimation() {
+        View accountCard = findViewById(R.id.cl_account);
+        accountCard.setAlpha(0f);
+        accountCard.setTranslationY(18f);
+        accountCard.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(320)
+                .start();
+
+        rv_functions.setAlpha(0f);
+        rv_functions.setTranslationY(24f);
+        rv_functions.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setStartDelay(100)
+                .setDuration(360)
+                .start();
     }
 }
