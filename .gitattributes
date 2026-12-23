@@ -1,3 +1,5 @@
 *.nirq binary
+gradlew text eol=lf
+gradlew.bat text eol=crlf
 app/src/main/assets/r210/examples/*.csv text eol=lf
 app/src/main/assets/r210/model.properties text eol=lf

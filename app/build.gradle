@@ -4,14 +4,17 @@ plugins {
 
 android {
     namespace 'com.gttcgf.nanoscan'
-    compileSdk 34
+    compileSdk {
+        version = release(36) { minorApiLevel = 1 }
+    }
+    buildToolsVersion "36.0.0"
 
     defaultConfig {
         applicationId "com.gttcgf.nanoscan"
         minSdk 28
         targetSdk 34
-        versionCode 5
-        versionName "0.10.1"
+        versionCode 6
+        versionName "0.10.2"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -24,6 +27,15 @@ android {
             buildConfigField "boolean", "ENABLE_DEV_LOGIN_BYPASS", "false"
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        // Keep the debug package and local key for in-place field updates.
+        // The operator's phone does not need a system-debuggable APK.
+        field {
+            initWith debug
+            debuggable false
+            jniDebuggable false
+            signingConfig signingConfigs.debug
+            matchingFallbacks = ["debug"]
         }
     }
     compileOptions {

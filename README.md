@@ -1,6 +1,6 @@
 # NanoScan · 纺织品近红外光谱分析
 
-**Android 0.10.1 · NIR-R210 · 本机快速筛查**　[操作方法](#测一块布) · [检索光谱](#检索光谱) · [结果解读](#读懂整布和测点报告) · [实测记录与复现](docs/r210-validation.md)
+**Android 0.10.2 · NIR-R210 · 本机快速筛查**　[操作方法](#测一块布) · [检索光谱](#检索光谱) · [结果解读](#读懂整布和测点报告) · [实测记录与复现](docs/r210-validation.md)
 
 连接手持仪直接采集，或打开设备导出的单条或多条 CSV。手机使用内置的 **NIRQ-R210-1.0 快速模型**识别纤维大类、估计质量百分含量，并给出每种纤维的存在置信度和复核提示。已经知道完整组分时，也可以只做条件定量。
 
@@ -12,10 +12,10 @@
 
 ## 安装与首次使用
 
-- 适用 Android 9 及以上。应用名称为「纺织品近红外光谱分析」，包名为 `com.gttcgf.nanoscan`，版本号 0.10.1，版本代码 5。
-- 本地交付文件为 `dist/NanoScan-0.10.1-debug.apk`，旁边的 `SHA256SUMS` 用于核对文件。Git 中的 `app/release/app-release.apk` 是旧包。新构建的 APK 和本地签名信息均不随源码提交。
+- 适用 Android 9 及以上。应用名称为「纺织品近红外光谱分析」，包名为 `com.gttcgf.nanoscan`，版本号 0.10.2，版本代码 6。
+- 日常连接仪器推荐本机生成的 `dist/NanoScan-0.10.2-field.apk`。同目录的 `SHA256SUMS` 用于核对文件。Git 中的 `app/release/app-release.apk` 是旧包。新构建的 APK、真机记录和本地签名信息均不随源码提交。
 - 相同签名可以直接更新。若系统提示签名冲突，请先备份需要的本机记录，再决定是否卸载旧版。卸载会删除应用私有数据。
-- 开发版登录页有「开发者模式：跳过登录」入口，供本机调试。Release 关闭该入口，沿用应用正常登录流程。开发者会话和真实账号的本机记录分开保存。
+- 本分支的现场版和调试版保留登录页的「开发者模式：跳过登录」。Release 关闭该入口，沿用正常登录流程。开发者会话和真实账号的本机记录分开保存。
 - 本机模型、示例、光谱解析和结果显示都能离线工作。原有账号、设备服务和主动选择的「服务器预测」仍可能需要网络。选择「本机快筛」时光谱直接在手机内处理。
 
 **第一次体验**　进入首页「本机快速筛查」，在 Column 下点「单条」，再点「补齐双测点」。预期整布结果为聚酯纤维 49.3%、棉 46.2%、氨纶 4.5%。切换到「测点 1」或「测点 2」可查看各自的含量与原始曲线。点「新建样品」后可再试 Hadamard。上述数字是内置示例的模型输出。
@@ -96,13 +96,24 @@
 
 ## 构建
 
-使用 JDK 17、Android SDK 34 及项目 Gradle 8.4 wrapper。模型已经在 `app/src/main/assets/r210` 中，构建应用无需 Python、训练集或桌面端服务。首次构建需能获取工程依赖。
+使用 JDK 17、Android SDK Platform 36.1、Build Tools 36.0.0、Android Gradle Plugin 8.13.2 和仓库中的 Gradle 8.13 wrapper。最低系统版本仍为 API 28，目标版本为 API 34。模型已经在 `app/src/main/assets/r210` 中，构建应用无需 Python、训练集或桌面端服务。首次构建需能获取工程依赖。
 
 ```sh
-bash gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
-bash gradlew :app:assembleRelease
+./gradlew :app:testFieldUnitTest :app:assembleField :app:lintField
+./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+./gradlew :app:assembleRelease
 ```
 
-Windows 可使用 `gradlew.bat`。调试安装包位于 `app/build/outputs/apk/debug/app-debug.apk`。Release 输出为 `app/build/outputs/apk/release/app-release-unsigned.apk`，需使用正式发布密钥签名后才能安装。连接测试设备时，用 `adb devices -l` 核对目标，再以 `adb -s <序列号> install -r app/build/outputs/apk/debug/app-debug.apk` 更新。
+| 构建类型 | 使用场景 | 本分支的跳过登录 | 系统调试 | 签名 |
+|---|---|---|---|---|
+| `field` | 真机日常检测 | 开启 | 关闭 | 本机 debug 密钥 |
+| `debug` | Android Studio 断点、仪器化测试 | 开启 | 开启 | 本机 debug 密钥 |
+| `release` | 正式分发前准备 | 关闭 | 关闭 | 需正式签名 |
+
+现场版输出在 `app/build/outputs/apk/field/app-field.apk`。同一台开发机上的现场版和调试版可按版本代码升级，均使用原包名。内测签名和跳过登录入口仅用于本机测试。
+
+**16 KB 兼容性**　现场版关闭系统可调试标志，所有构建都显式启用 [Android 官方页大小兼容模式](https://developer.android.com/guide/practices/page-sizes)。原厂 `libdlpspec.so` 的 ARM64 ELF 加载段仍为 4 KB 对齐。已在真实 4 KB 手机验证连接与采集。对于 16 KB 设备，依赖系统提供的兼容能力。要在禁用兼容模式时运行，仍需厂商提供支持 16 KB 的同接口原生库。
+
+Windows 可使用 `gradlew.bat`。连接手机时，用 `adb devices -l` 核对目标，再以 `adb -s <序列号> install -r app/build/outputs/apk/field/app-field.apk` 更新现场版。调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。Release 输出为 `app/build/outputs/apk/release/app-release-unsigned.apk`，需使用正式发布密钥签名后才能安装。
 
 [模型结构、性能、测点对照和验证边界](docs/r210-validation.md) · [模型导出工具](tools/r210/export_fast.py) · [Java 与 Python 验证工具](tools/r210/compare.py)
