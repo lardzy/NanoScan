@@ -319,7 +319,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         mContext = this;
         scanViewModel = new ViewModelProvider(this).get(ScanViewModel.class);
         screening = new ViewModelProvider(this).get(ScreeningViewModel.class);
-        scanSdkRepository = new ScanSdkRepository(this);
+        scanSdkRepository = createScanSdkRepository();
         predictionRepository = new PredictionRepository(this);
         spectralRepository = new SpectralRepository(this);
         deviceRepository = new DeviceRepository(this);
@@ -341,6 +341,10 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         scanSdkRepository.bindService(this, serviceConnection);
         Log.d(TAG, "扫描页-ISCNIRScanSDK服务已绑定!");
         registerSdkReceivers();
+    }
+
+    protected ScanSdkRepository createScanSdkRepository() {
+        return new ScanSdkRepository(this);
     }
 
     private void initialComponent() {
@@ -1011,9 +1015,9 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             Log.d(TAG, "扫描页-setDeviceButtonStatus，isLockButton：" + isLockButton);
             //User open lock button on Configure page
             if (isLockButton) {
-                ISCNIRScanSDK.ControlPhysicalButton(ISCNIRScanSDK.PhysicalButton.Lock);
+                scanSdkRepository.setPhysicalButton(ISCNIRScanSDK.PhysicalButton.Lock);
             } else {
-                ISCNIRScanSDK.ControlPhysicalButton(ISCNIRScanSDK.PhysicalButton.Unlock);
+                scanSdkRepository.setPhysicalButton(ISCNIRScanSDK.PhysicalButton.Unlock);
             }
         }
     }
@@ -1205,7 +1209,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     break;
                 case CloseWarmUpLampInScan:
                     warmUp = false;
-                    ISCNIRScanSDK.GetDeviceStatus();
+                    scanSdkRepository.getDeviceStatus();
                     break;
             }
         }
@@ -1592,7 +1596,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
                     tv_load_calibration.setText(getString(R.string.device_connected));
                     completeDeviceConnection = true;
-                    ISCNIRScanSDK.GetDeviceStatus();
+                    scanSdkRepository.getDeviceStatus();
                 }, 3000);
             } else {
                 // todo:检查本地是否有存储许可证（密钥长度为24）
@@ -1704,10 +1708,10 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         boolean isLockButton = getBooleanPref(mContext, ISCNIRScanSDK.SharedPreferencesKeys.LockButton, false);
         if (isLockButton) { // 设定设备按钮状态
             Log.d(TAG, "扫描页-scanComplete-设备物理按钮切换为lock");
-            ISCNIRScanSDK.ControlPhysicalButton(ISCNIRScanSDK.PhysicalButton.Lock);
+            scanSdkRepository.setPhysicalButton(ISCNIRScanSDK.PhysicalButton.Lock);
         } else {
             Log.d(TAG, "扫描页-scanComplete-设备物理按钮切换为unlock");
-            ISCNIRScanSDK.ControlPhysicalButton(ISCNIRScanSDK.PhysicalButton.Unlock);
+            scanSdkRepository.setPhysicalButton(ISCNIRScanSDK.PhysicalButton.Unlock);
         }
         // TODO: 2024/7/16 此处后续根据用户会员等级，限制功能
 
@@ -2413,7 +2417,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     lampInfo = LampInfo.CloseWarmUpLampInScan;
                 } else {
                     // 开始获取设备信息。
-                    ISCNIRScanSDK.GetDeviceStatus();
+                    scanSdkRepository.getDeviceStatus();
                 }
                 // 当用户替换参比时
                 if (currentScanMethod == ScanMethod.Maintain) {

@@ -39,6 +39,10 @@ public class ScanSdkRepository {
         ISCNIRScanSDK.GetDeviceStatus();
     }
 
+    public void setPhysicalButton(ISCNIRScanSDK.PhysicalButton state) {
+        ISCNIRScanSDK.ControlPhysicalButton(state);
+    }
+
     public void requestSpectrumCoefficients() {
         ISCNIRScanSDK.GetSpectrumCoef();
     }

@@ -66,7 +66,7 @@ public class OfflineScreeningTest {
                 + " medianSingle=" + single[4] + " medianPair=" + pair[4] + " n=9");
     }
 
-    private static R210Scan sensor(R210Scan input, boolean localReference) {
+    static ISCNIRScanSDK.ScanResults sensorData(R210Scan input) {
         String block = new String(input.csv(), StandardCharsets.UTF_8).split("Sample Signal \\(unitless\\)\n")[1];
         String[] rows = block.split("\n");
         double[] wave = new double[228];
@@ -77,8 +77,13 @@ public class OfflineScreeningTest {
             reference[i] = (int) Double.parseDouble(values[2]);
             signal[i] = (int) Double.parseDouble(values[3]);
         }
-        ISCNIRScanSDK.ScanResults measured = new ISCNIRScanSDK.ScanResults(wave,
-                localReference ? new int[228] : reference, signal, 228);
+        return new ISCNIRScanSDK.ScanResults(wave, reference, signal, 228);
+    }
+
+    private static R210Scan sensor(R210Scan input, boolean localReference) {
+        ISCNIRScanSDK.ScanResults measured = sensorData(input);
+        int[] reference = measured.getIntensity();
+        if (localReference) measured.setIntensity(new int[228]);
         byte type = (byte) (input.mode == R210Scan.Mode.Column ? 0 : 1);
         return R210DeviceReader.read("NIR-R210", measured, localReference ? reference : measured.getIntensity(),
                 new byte[20], (input.mode.name() + " 1\0").getBytes(StandardCharsets.UTF_8),

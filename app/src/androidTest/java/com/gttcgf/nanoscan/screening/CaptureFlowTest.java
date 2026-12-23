@@ -1,0 +1,163 @@
+package com.gttcgf.nanoscan.screening;
+
+import android.content.Context;
+import android.content.Intent;
+import android.content.ServiceConnection;
+import android.graphics.Rect;
+import android.view.View;
+import android.widget.TextView;
+
+import androidx.fragment.app.DialogFragment;
+import androidx.lifecycle.ViewModelProvider;
+import androidx.localbroadcastmanager.content.LocalBroadcastManager;
+import androidx.test.core.app.ActivityScenario;
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+import androidx.test.runner.MonitoringInstrumentation;
+import androidx.test.runner.intercepting.SingleActivityFactory;
+
+import com.ISCSDK.ISCNIRScanSDK;
+import com.gttcgf.nanoscan.DeviceItem;
+import com.gttcgf.nanoscan.R;
+import com.gttcgf.nanoscan.ScanViewActivity;
+import com.gttcgf.nanoscan.r210.R210Scan;
+import com.gttcgf.nanoscan.sdk.ScanSdkRepository;
+
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.InputStream;
+import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+
+import static org.junit.Assert.*;
+
+/** Exercises the actual scan activity on an isolated emulator. Only the BLE transport is simulated. */
+@RunWith(AndroidJUnit4.class)
+public final class CaptureFlowTest {
+    private final MonitoringInstrumentation runner =
+            (MonitoringInstrumentation) InstrumentationRegistry.getInstrumentation();
+    private final Context context = runner.getTargetContext();
+
+    private static final class Transport extends ScanSdkRepository {
+        private final LocalBroadcastManager broadcasts;
+        private final ISCNIRScanSDK.ScanResults[] sequence;
+        int count;
+
+        Transport(Context app, ISCNIRScanSDK.ScanResults[] sequence) {
+            super(app);
+            this.sequence = sequence;
+            broadcasts = LocalBroadcastManager.getInstance(app);
+        }
+
+        @Override public void bindService(Context c, ServiceConnection sc) {}
+        @Override public void unbindService(Context c, ServiceConnection sc) {}
+        @Override public void setPhysicalButton(ISCNIRScanSDK.PhysicalButton state) {}
+
+        @Override public void startScan() {
+            ISCNIRScanSDK.ScanResults data = sequence[count++];
+            ISCNIRScanSDK.Interpret_wavelength = data.getWavelength();
+            ISCNIRScanSDK.Interpret_intensity = data.getIntensity();
+            ISCNIRScanSDK.Interpret_uncalibratedIntensity = data.getUncalibratedIntensity();
+            ISCNIRScanSDK.Interpret_length = data.getLength();
+            ISCNIRScanSDK.ScanConfigInfo.configName = "Column 1".getBytes(StandardCharsets.UTF_8);
+            ISCNIRScanSDK.ScanConfigInfo.numSections = new byte[]{1};
+            ISCNIRScanSDK.ScanConfigInfo.sectionScanType = new byte[]{0};
+            ISCNIRScanSDK.ScanConfigInfo.sectionNumPatterns = new int[]{228};
+            ISCNIRScanSDK.ScanConfigInfo.sectionNumRepeats = new int[]{6};
+            broadcasts.sendBroadcast(new Intent(ISCNIRScanSDK.SCAN_DATA));
+        }
+
+        @Override public void getDeviceStatus() {
+            broadcasts.sendBroadcast(new Intent(ISCNIRScanSDK.ACTION_STATUS)
+                    .putExtra(ISCNIRScanSDK.EXTRA_BATT, 90)
+                    .putExtra(ISCNIRScanSDK.EXTRA_ERR_BYTE, new byte[20])
+                    .putExtra(ISCNIRScanSDK.EXTRA_DEV_STATUS_BYTE, new byte[4]));
+        }
+    }
+
+    private void scan(ActivityScenario<ScanViewActivity> activity, int count) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        activity.onActivity(host -> {
+            ScreeningViewModel vm = new ViewModelProvider(host).get(ScreeningViewModel.class);
+            vm.state().observe(host, s -> {
+                if (s.progress == null && s.result != null && s.result.combined.count == count) done.countDown();
+            });
+        });
+        activity.onActivity(host -> {
+            View start = host.findViewById(R.id.start_scan_button);
+            assertTrue(start.isEnabled() && start.isShown() && start.performClick());
+        });
+        assertTrue("No result after the device status callback", done.await(12, TimeUnit.SECONDS));
+        runner.waitForIdleSync();
+    }
+
+    // Query the actual fragment window. This also runs on API 36.1 where the
+    // older Espresso event injector references a removed platform method.
+    private void reportView(ActivityScenario<ScanViewActivity> activity, String text, boolean click) {
+        runner.waitForIdleSync();
+        activity.onActivity(host -> {
+            DialogFragment screen = (DialogFragment) host.getSupportFragmentManager().findFragmentByTag("r210.screen");
+            assertNotNull(screen);
+            ArrayList<View> results = new ArrayList<>();
+            screen.requireView().findViewsWithText(results, text, View.FIND_VIEWS_WITH_TEXT);
+            for (View view : results) {
+                if (view instanceof TextView && text.contentEquals(((TextView) view).getText())
+                        && view.isShown() && view.getGlobalVisibleRect(new Rect())) {
+                    if (click) assertTrue(view.isEnabled() && view.performClick());
+                    return;
+                }
+            }
+            fail("Missing result field " + text);
+        });
+        runner.waitForIdleSync();
+    }
+
+    @Test public void twoScansThroughBroadcastsAndExplicitAppend() throws Exception {
+        ISCNIRScanSDK.ScanResults[] data = new ISCNIRScanSDK.ScanResults[2];
+        for (int i = 0; i < 2; i++) {
+            try (InputStream in = context.getAssets().open("r210/examples/column-0" + (i + 1) + ".csv")) {
+                data[i] = OfflineScreeningTest.sensorData(R210Scan.read(in));
+            }
+        }
+        Transport fake = new Transport(context, data);
+        runner.interceptActivityUsing(new SingleActivityFactory<ScanViewActivity>(ScanViewActivity.class) {
+            @Override protected ScanViewActivity create(Intent launch) {
+                return new ScanViewActivity() {
+                    @Override protected ScanSdkRepository createScanSdkRepository() { return fake; }
+                };
+            }
+        });
+        Intent launch = new Intent(context, ScanViewActivity.class).putExtra("deviceItem",
+                new DeviceItem("test", 0, "R210 test", "NIR-R210", "00:00:00:00:00:01", ""));
+        try (ActivityScenario<ScanViewActivity> scenario = ActivityScenario.launch(launch)) {
+            scenario.onActivity(host -> {
+                // The connection handshake normally supplies this field and reveals the scan controls.
+                try {
+                    Field model = ScanViewActivity.class.getDeclaredField("model_name");
+                    model.setAccessible(true);
+                    model.set(host, "NIR-R210");
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                host.findViewById(R.id.ll_load_calibration).setVisibility(View.GONE);
+                host.findViewById(R.id.start_scan_button).setEnabled(true);
+            });
+            scan(scenario, 1);
+            reportView(scenario, "52.7%", false);
+            reportView(scenario, "追加测点", true);
+            scenario.onActivity(host -> assertEquals("同一样品 · 第 2 条",
+                    ((TextView) host.findViewById(R.id.screening_state)).getText().toString()));
+            scan(scenario, 2);
+            reportView(scenario, "49.3%", false);
+            reportView(scenario, "测点 2", true);
+            reportView(scenario, "35.2%", false);
+            assertEquals(2, fake.count);
+        } finally {
+            runner.useDefaultInterceptingActivityFactory();
+        }
+    }
+}
