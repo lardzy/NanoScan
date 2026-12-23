@@ -1,9 +1,12 @@
 package com.gttcgf.nanoscan.r210;
 
 import java.io.BufferedInputStream;
+import java.io.BufferedReader;
 import java.io.DataInputStream;
 import java.io.FileInputStream;
 import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -30,6 +33,18 @@ public final class ParityRunner {
     }
 
     public static void main(String[] args) throws Exception {
+        if (args.length == 1 && args[0].equals("--raw")) {
+            BufferedReader files = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+            String path;
+            while ((path = files.readLine()) != null) {
+                try (InputStream in = new FileInputStream(path)) {
+                    R210Scan scan = R210Scan.read(in);
+                    System.out.println(scan.mode.name().toLowerCase(Locale.ROOT) + "," + scan.signalId + ","
+                            + scan.gridId + "," + scan.repeats);
+                }
+            }
+            return;
+        }
         String root = "app/src/main/assets/r210/";
         FastScreening fast = new FastScreening(file -> new FileInputStream(root + file));
         if (args.length == 0) {

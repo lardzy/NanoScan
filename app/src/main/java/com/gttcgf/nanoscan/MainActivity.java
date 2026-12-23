@@ -14,6 +14,7 @@ import android.widget.Toast;
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
+import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -21,6 +22,7 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
 import com.gttcgf.nanoscan.databinding.ActivityMainBinding;
+import com.gttcgf.nanoscan.screening.ScreeningDialog;
 import com.gttcgf.nanoscan.viewmodel.MainViewModel;
 
 import java.util.ArrayList;
@@ -29,6 +31,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private static final String TAG = "MainActivity";
 
     private ActivityMainBinding binding;
+    private final ConstraintSet portrait = new ConstraintSet();
     private MainActivityDeviceListAdapter deviceListAdapter;
     private MainViewModel viewModel;
 
@@ -46,6 +49,8 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
+        portrait.clone(binding.main);
+        layoutForWindow(getResources().getConfiguration());
 
         viewModel = new ViewModelProvider(this).get(MainViewModel.class);
 
@@ -72,8 +77,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         binding.ibAddDevice.setOnClickListener(this);
         binding.ibAccount.setOnClickListener(this);
 
-        binding.pbNews.setVisibility(View.INVISIBLE);
-        binding.tvNesEmpty.setVisibility(View.VISIBLE);
+        binding.fastScreening.setOnClickListener(v -> ScreeningDialog.showOn(this));
+        binding.fastScreening.setClipToOutline(true);
+        binding.main.requestFocus();
         binding.rvDevicesList.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
 
         deviceListAdapter = new MainActivityDeviceListAdapter(new ArrayList<>());
@@ -138,6 +144,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         binding.ibShutdown.setEnabled(enable);
         binding.ibAccount.setEnabled(enable);
         binding.ibAddDevice.setEnabled(enable);
+        binding.fastScreening.setEnabled(enable);
         binding.etSearch.setEnabled(enable);
         binding.rvDevicesList.setEnabled(enable);
         deviceListAdapter.setClickable(enable);
@@ -175,7 +182,37 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
+        layoutForWindow(newConfig);
         Log.e(TAG, "主界面-onConfigurationChanged called。newConfig:" + newConfig.orientation);
+    }
+
+    private void layoutForWindow(Configuration config) {
+        boolean wide = config.orientation == Configuration.ORIENTATION_LANDSCAPE && config.screenWidthDp >= 560;
+        ConstraintSet layout = new ConstraintSet();
+        layout.clone(portrait);
+        for (int id : new int[]{R.id.pb_devices_list, R.id.tv_devices_list_empty}) {
+            layout.setVisibilityMode(id, ConstraintSet.VISIBILITY_MODE_IGNORE);
+            layout.connect(id, ConstraintSet.START, R.id.rv_devices_list, ConstraintSet.START);
+            layout.connect(id, ConstraintSet.END, R.id.rv_devices_list, ConstraintSet.END);
+        }
+        if (wide) {
+            int gap = Math.round(getResources().getDisplayMetrics().density * 16);
+            for (int id : new int[]{R.id.ll_top, R.id.ll_search_add}) {
+                layout.constrainWidth(id, 0);
+                layout.constrainPercentWidth(id, .5f);
+                layout.connect(id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START);
+                layout.clear(id, ConstraintSet.END);
+            }
+            layout.connect(R.id.fast_screening, ConstraintSet.END, R.id.ll_top, ConstraintSet.END, gap);
+            layout.connect(R.id.tv_device_list_title, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, gap);
+            for (int id : new int[]{R.id.tv_device_list_title, R.id.rv_devices_list}) {
+                layout.connect(id, ConstraintSet.START, R.id.ll_top, ConstraintSet.END, gap);
+            }
+            layout.constrainWidth(R.id.rv_devices_list, 0);
+        }
+        layout.applyTo(binding.main);
+        int available = config.screenWidthDp / (wide ? 2 : 1);
+        binding.screeningWave.setVisibility(available < 340 || config.fontScale > 1.15f ? View.GONE : View.VISIBLE);
     }
 
     public static class StoreCalibration {

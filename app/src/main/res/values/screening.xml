@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="screening_title">快速筛查</string>
+    <string name="screening_entry">本机快速筛查  ›</string>
+    <string name="screening_hint">导入 CSV · 单条或多测点</string>
+    <string name="screening_device">NIR-R210</string>
+    <string name="screening_back">返回</string>
+    <string name="screening_history">记录</string>
+    <string name="screening_account">个人中心</string>
+    <string name="screening_exit">退出主页</string>
+    <string name="screening_save_as">%1$s %2$s</string>
+    <string name="screening_save">保存</string>
+    <string name="screening_offline">本机快筛 ▾</string>
+    <string name="screening_last">查看上次</string>
+    <string name="screening_online">服务器预测 ▾</string>
+    <style name="ScreeningToolbarButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:minWidth">56dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:background">?attr/selectableItemBackground</item>
+        <item name="android:textColor">#185AC4</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:paddingHorizontal">10dp</item>
+        <item name="android:focusable">true</item>
+    </style>
+    <style name="ScreeningFullScreen" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#185AC4</item>
+        <item name="android:windowIsFloating">false</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">#FFFFFF</item>
+        <item name="android:navigationBarColor">#FFFFFF</item>
+        <item name="android:windowBackground">#F3F6FB</item>
+    </style>
+</resources>

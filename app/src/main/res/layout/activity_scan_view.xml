@@ -360,6 +360,35 @@
 
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/screening_controls"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:paddingHorizontal="10dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/screening_route"
+                style="@style/ScreeningToolbarButton"
+                android:text="@string/screening_offline" />
+
+            <TextView
+                android:id="@+id/screening_state"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:textColor="#526784"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/screening_last"
+                style="@style/ScreeningToolbarButton"
+                android:text="@string/screening_last"
+                android:visibility="gone" />
+        </LinearLayout>
+
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/rv_function_list"
             android:layout_width="match_parent"
