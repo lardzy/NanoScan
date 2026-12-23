@@ -86,6 +86,13 @@ public final class SpectrumRecord {
             }
         }
         String result = prediction.getPredictResult();
+        String name = prediction.getCaptureName();
+        if (name != null && !name.isEmpty()) {
+            String mode = prediction.getCaptureMode();
+            String detail = deviceName + (mode == null || mode.isEmpty() ? "" : "  ·  " + mode) + "  ·  1 条光谱";
+            return new SpectrumRecord(name, time, detail, "仅采集光谱 · 未做预测", file + " 单点 原始光谱",
+                    current ? Scope.CURRENT : Scope.ALL, null, file, deviceMac);
+        }
         return new SpectrumRecord("光谱 " + (timestamp == null ? file : timestamp),
                 time, deviceName + "  ·  旧版记录  ·  1 条光谱", result == null ? "" : result,
                 file + " 单点", current ? Scope.CURRENT : Scope.ALL, null, file, deviceMac);

@@ -10,7 +10,8 @@ import java.util.Locale;
 public class NirSpectralData implements Serializable {
     // 版本
     private static final long serialVersionUID = 1L;
-    // todo:以设备MAC为区分，需要可以导出图表数据点、导出csv数据、记录采集参数（设备参数、用户参数）、存储的光谱数据的文件名。
+    // Added without changing the legacy serial UID. Older records have no capture label.
+    private String captureName, captureMode;
     private final String deviceMAC;
     // 光谱横坐标
     private final ArrayList<String> mXValues;
@@ -29,7 +30,7 @@ public class NirSpectralData implements Serializable {
 
     public NirSpectralData(String deviceMAC, ArrayList<String> mXValues, ArrayList<mEntry> mAbsorbanceFloat, ArrayList<mEntry> mReflectanceFloat, ArrayList<mEntry> mIntensityFloat, ArrayList<mEntry> mReferenceFloat, String predictSessionUUID) {
         this.deviceMAC = deviceMAC;
-        this.mXValues = mXValues;
+        this.mXValues = new ArrayList<>(mXValues);
         this.mAbsorbanceFloat = mAbsorbanceFloat;
         this.mReflectanceFloat = mReflectanceFloat;
         this.mIntensityFloat = mIntensityFloat;
@@ -81,6 +82,14 @@ public class NirSpectralData implements Serializable {
     public String getDeviceMAC() {
         return deviceMAC;
     }
+
+    public void labelCapture(String name, String mode) {
+        captureName = name;
+        captureMode = mode;
+    }
+
+    public String getCaptureName() { return captureName; }
+    public String getCaptureMode() { return captureMode; }
 
     public void setPredictResults(List<PredictResult> predictResults) {
         this.predictResults = predictResults;

@@ -36,6 +36,7 @@ import android.view.View;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -280,6 +281,11 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     // 预测会话唯一UUID，避免在用户多次预测时，预测结果混淆
     private String predictSessionUUID;
     private NirSpectralData nirSpectralData;
+    private NirSpectralData pendingCapture;
+    private boolean captureSaved;
+    private boolean savingCapture;
+    private final java.util.concurrent.ExecutorService captureWriter =
+            java.util.concurrent.Executors.newSingleThreadExecutor();
     private ActivityScanViewBinding binding;
     private ScanViewModel scanViewModel;
     private ScanSdkRepository scanSdkRepository;
@@ -390,6 +396,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         });
         tv_predict_result_title.setOnClickListener(this);
         ib_predict_result_save.setOnClickListener(this);
+        binding.saveCapture.setOnClickListener(v -> nameCapture());
         ib_predict_result_save.setVisibility(View.INVISIBLE);
 
         fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in);
@@ -629,6 +636,11 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     private void updateScreeningControls() {
         if (!screening.deviceSample()) appendNext = false;
         boolean ready = binding.llLoadCalibration.getVisibility() == View.GONE;
+        binding.saveCapture.setVisibility(ready && functionList.get(1).isSelected() && pendingCapture != null
+                ? View.VISIBLE : View.GONE);
+        binding.saveCapture.setEnabled(!captureSaved && !savingCapture);
+        binding.saveCapture.setText(savingCapture ? R.string.capture_saving
+                : captureSaved ? R.string.capture_saved : R.string.save_capture);
         binding.screeningControls.setVisibility(ready && functionList.get(0).isSelected() ? View.VISIBLE : View.GONE);
         binding.screeningRoute.setText(localPrediction ? R.string.screening_offline : R.string.screening_online);
         binding.screeningState.setText(screening.busy() ? "正在处理…"
@@ -654,6 +666,76 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     private boolean offlineScan() {
         return currentScanMethod == ScanMethod.ScanAndPredict && localPrediction;
+    }
+
+    private boolean needsLocalStatus() {
+        return offlineScan() || currentScanMethod == ScanMethod.ScanOnly;
+    }
+
+    private void offerCapture() {
+        scanHandler.removeCallbacks(statusTimeout);
+        awaitingLocalStatus = false;
+        boolean valid = errbyte != null && errbyte.length >= 20 && nirSpectralData != null
+                && predictSessionUUID != null && predictSessionUUID.equals(nirSpectralData.getPredictSessionUUID());
+        for (int i = 0; valid && i < 20; i++) valid = errbyte[i] == 0;
+        if (valid) {
+            for (mEntry point : nirSpectralData.getmAbsorbanceFloat()) {
+                if (!Float.isFinite(point.getX()) || !Float.isFinite(point.getY())) {
+                    valid = false;
+                    break;
+                }
+            }
+        }
+        if (!valid) {
+            showDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR, "无法保存光谱",
+                    "设备状态或光谱数据异常，请核对参比后重测。", false, "capture");
+            return;
+        }
+        pendingCapture = nirSpectralData;
+        byte[] types = ISCNIRScanSDK.ScanConfigInfo.sectionScanType;
+        byte[] sections = ISCNIRScanSDK.ScanConfigInfo.numSections;
+        String mode = "";
+        if (sections != null && sections.length > 0 && sections[0] == 1 && types != null && types.length > 0) {
+            mode = types[0] == 0 ? "Column" : types[0] == 1 ? "Hadamard" : "";
+        }
+        pendingCapture.labelCapture("光谱 " + pendingCapture.getDateTime(), mode);
+        updateScreeningControls();
+    }
+
+    private void nameCapture() {
+        NirSpectralData record = pendingCapture;
+        if (record == null || captureSaved || savingCapture || isDeviceScanning) return;
+        EditText name = new EditText(this);
+        name.setSingleLine();
+        name.setText(record.getCaptureName());
+        name.setSelectAllOnFocus(true);
+        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
+        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("保存本条光谱")
+                .setMessage("保存吸光度、反射率、光强和参比。可在「检索光谱」中按名称查找。")
+                .setView(name).setPositiveButton("保存", null).setNegativeButton(R.string.cancel, null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
+            String title = name.getText().toString().trim();
+            if (title.isEmpty()) {
+                name.setError("请输入样品名或编号");
+                return;
+            }
+            dialog.dismiss();
+            if (record != pendingCapture || savingCapture || captureSaved) return;
+            record.labelCapture(title, record.getCaptureMode());
+            savingCapture = true;
+            updateScreeningControls();
+            captureWriter.execute(() -> {
+                boolean saved = spectralRepository.saveSpectrum(userPhoneNumber, record);
+                runOnUiThread(() -> {
+                    if (isDestroyed() || isFinishing()) return;
+                    savingCapture = false;
+                    captureSaved = saved;
+                    updateScreeningControls();
+                    Toast.makeText(this, saved ? "已保存本机光谱" : "保存失败，请检查存储空间或重试",
+                            Toast.LENGTH_SHORT).show();
+                });
+            });
+        });
     }
 
     // 根据UI内容，更新扫描模式
@@ -693,7 +775,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             // 返回上一页
             finish();
         } else if (view.getId() == R.id.start_scan_button) {
-            if (screening.busy() || isDeviceScanning) return;
+            if (screening.busy() || isDeviceScanning || savingCapture) return;
             // 开始扫描
             // todo:判断选中的采集模式、设备功能、参比使用
             upDateScanMethod();
@@ -812,6 +894,9 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     // 执行扫描
     private void PerformScan(long delayTime) {
+        pendingCapture = null;
+        captureSaved = false;
+        binding.saveCapture.setVisibility(View.GONE);
         scanHandler.removeCallbacks(statusTimeout);
         awaitingLocalStatus = false;
         scanReference = null;
@@ -1154,6 +1239,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     @Override
     protected void onDestroy() {
+        captureWriter.shutdown();
         scanHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
         Log.e(TAG, "扫描页-onDestroy called");
@@ -1625,7 +1711,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             }
             // Local inference needs the current scan and its device status, never
             // the optional ADC/time-stamp footer used by the legacy CSV server.
-            if (offlineScan()) {
+            if (needsLocalStatus()) {
                 if (isDeviceScanning && awaitingLocalStatus) scanComplete();
                 return;
             }
@@ -1663,7 +1749,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         public void onReceive(Context context, Intent intent) {
             Log.d(TAG, "扫描页-ReturnLampADCAverageReceiver called");
             Lamp_AVERAGE_ADC_DATA = intent.getByteArrayExtra(ISCNIRScanSDK.LAMP_ADC_AVERAGE_DATA);
-            if (offlineScan()) return;
+            if (needsLocalStatus()) return;
             if (isExtendVer_PLUS || (!isExtendVer && fw_level_standard.compareTo(ISCNIRScanSDK.FW_LEVEL_STANDARD.LEVEL_5) == 0)
                     || (isExtendVer && fw_level_ext.compareTo(ISCNIRScanSDK.FW_LEVEL_EXT.LEVEL_EXT_4) == 0)) {
                 // 当前设备Tivarev:2.4.7、fw_level_standard：LEVEL_3、isExtendVer_PLUS:false、isExtendVer:false
@@ -1701,10 +1787,10 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
         if (isDeviceScanning) {
             Log.d(TAG, "扫描页-scanComplete called.isDeviceScanning:true");
-            List<String[]> scanResultCSV = offlineScan() ? null : writeCSV(Scan_Spectrum_Data);
             if (offlineScan()) {
                 runLocalScreening();
             } else if (currentScanMethod == ScanMethod.ScanAndPredict) {
+                List<String[]> scanResultCSV = writeCSV(Scan_Spectrum_Data);
                 // Upload only when the operator explicitly selected the legacy server.
                 // 整合csv数据
                 StringBuilder sb = new StringBuilder();
@@ -1754,6 +1840,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             } else {
                 // 启用所有组件
                 enableAllComponent(true);
+                if (currentScanMethod == ScanMethod.ScanOnly) offerCapture();
                 scanViewModel.setPredictionState(PredictionState.IDLE, predictResults);
                 scanViewModel.setScanning(false);
                 // 扫描方法并非扫描并预测，关闭预测结果栏
@@ -2369,7 +2456,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                             "请更新与扫描配置匹配的本地参比或改用出厂参比。", false, "R210");
                     return;
                 }
-                awaitingLocalStatus = offlineScan() && isDeviceScanning;
+                awaitingLocalStatus = needsLocalStatus() && isDeviceScanning;
                 // Start only after SCAN_DATA. A long acquisition must not consume the status timeout.
                 if (awaitingLocalStatus) {
                     scanHandler.removeCallbacks(statusTimeout);
@@ -2411,6 +2498,11 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                 // 获取当前时间
                 SimpleDateFormat filesimpleDateFormat = new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.getDefault());
                 currentTime = filesimpleDateFormat.format(new Date());
+                // Snapshot the four original curves before requesting this scan's status.
+                if (currentScanMethod == ScanMethod.ScanAndPredict || currentScanMethod == ScanMethod.ScanOnly) {
+                    nirSpectralData = new NirSpectralData(deviceItem.getDeviceMac(), mXValues, mAbsorbanceFloatArray,
+                            mReflectanceFloatArray, mIntensityFloatArray, mReferenceFloatArray, predictSessionUUID);
+                }
                 if (warmUp) {
                     // 如果灯源此时在预热状态，则改回AUTO，关闭光源。
                     ISCNIRScanSDK.ControlLamp(ISCNIRScanSDK.LampState.AUTO);
@@ -2446,10 +2538,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                                 getString(R.string.reference_update_success_dialog_tile),
                                 getString(R.string.reference_update_success_dialog_content), false, "参比更新成功！");
                     }
-                } else if (currentScanMethod == ScanMethod.ScanAndPredict || currentScanMethod == ScanMethod.ScanOnly) {
-                    // 初始化用于存储光谱数据的对象
-                    nirSpectralData = new NirSpectralData(deviceItem.getDeviceMac(), mXValues, mAbsorbanceFloatArray, mReflectanceFloatArray,
-                            mIntensityFloatArray, mReferenceFloatArray, predictSessionUUID);
                 }
             }
         }

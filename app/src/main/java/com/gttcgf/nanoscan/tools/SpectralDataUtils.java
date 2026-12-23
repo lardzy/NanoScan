@@ -91,7 +91,8 @@ public class SpectralDataUtils {
                     evict = entries.keySet().iterator().next();
                     entries.remove(evict);
                 }
-                entries.put(id, new PredictionResultDescription(data.getDateTime(), data.getPredictResultsDescription()));
+                entries.put(id, new PredictionResultDescription(data.getDateTime(), data.getPredictResultsDescription(),
+                        data.getCaptureName(), data.getCaptureMode()));
                 writeIndex(index(context, phone, device), entries);
             } catch (IOException | RuntimeException error) {
                 if (!scan.delete()) Log.w(TAG, "未能清理未保存的光谱");

@@ -133,4 +133,16 @@ public class RecordStoreTest {
         assertTrue(SpectrumRecord.filter(all, SpectrumRecord.Scope.UNASSIGNED, "").isEmpty());
         assertTrue(SpectrumRecord.filter(all, SpectrumRecord.Scope.ALL, "2025年08月10日").isEmpty());
     }
+
+    @Test public void captureOnlyIndexesNameAndModeWithoutClaimingAPrediction() {
+        PredictionResultDescription data = new PredictionResultDescription("20261223_135911", "",
+                "面料 012 正面", "Hadamard");
+        SpectrumRecord record = SpectrumRecord.legacy("scan-A", data, "仪器 A", "mac", true);
+        List<SpectrumRecord> rows = Collections.singletonList(record);
+        assertEquals("面料 012 正面", record.name);
+        assertFalse(record.isQuick());
+        assertTrue(record.summary.contains("未做预测"));
+        assertEquals(1, SpectrumRecord.filter(rows, SpectrumRecord.Scope.CURRENT, "仅采集 012 正面 hada").size());
+        assertTrue(SpectrumRecord.filter(rows, SpectrumRecord.Scope.CURRENT, "棉").isEmpty());
+    }
 }
