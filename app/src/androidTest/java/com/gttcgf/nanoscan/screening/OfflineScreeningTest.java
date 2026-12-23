@@ -122,4 +122,29 @@ public class OfflineScreeningTest {
         assertEquals(0, next.sample.given);
         assertEquals(77.1, next.result.combined.components.get(0).displayAmount, 0);
     }
+
+    @Test public void repeatMeasurementAfterRemovalRetainsOtherPointAndFiberList() throws Exception {
+        R210Scan first = sensor(example("column-01"), false);
+        R210Scan second = sensor(example("column-02"), true);
+        ScreeningViewModel vm = new ScreeningViewModel(app);
+        request(vm, () -> vm.device(first, false));
+        request(vm, () -> vm.device(second, true));
+        ScreeningViewModel.State original = request(vm, () -> vm.setGiven(11));
+        ScreeningViewModel.State remaining = request(vm, () -> vm.remove(0));
+        assertEquals(1, remaining.sample.size());
+        assertEquals(original.sample.labels.get(1), remaining.sample.labels.get(0));
+        assertEquals(second.signalId, remaining.sample.scans.get(0).signalId);
+        ScreeningViewModel.State again = request(vm, () -> vm.device(first, true));
+        assertEquals(2, again.sample.size());
+        assertEquals(11, again.result.combined.given);
+        assertEquals(remaining.sample.labels.get(0), again.sample.labels.get(0));
+        assertNotEquals(again.sample.labels.get(0), again.sample.labels.get(1));
+        assertEquals(original.result.combined.components.get(0).amount,
+                again.result.combined.components.get(0).amount, .00001);
+        assertEquals(original.result.points.get(1).components.get(0).amount,
+                again.result.points.get(0).components.get(0).amount, .00001);
+        String text = RecordStore.describe(again.sample, again.result);
+        assertTrue(text.contains("测点 1 · " + original.sample.labels.get(1)));
+        assertFalse(text.contains("测点 2 · " + original.sample.labels.get(1)));
+    }
 }

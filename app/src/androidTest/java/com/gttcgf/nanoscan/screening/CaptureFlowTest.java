@@ -8,6 +8,8 @@ import android.view.View;
 import android.widget.TextView;
 
 import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.localbroadcastmanager.content.LocalBroadcastManager;
 import androidx.test.core.app.ActivityScenario;
@@ -18,6 +20,7 @@ import androidx.test.runner.intercepting.SingleActivityFactory;
 
 import com.ISCSDK.ISCNIRScanSDK;
 import com.gttcgf.nanoscan.DeviceItem;
+import com.gttcgf.nanoscan.GeneralMessageDialogFragment;
 import com.gttcgf.nanoscan.R;
 import com.gttcgf.nanoscan.ScanViewActivity;
 import com.gttcgf.nanoscan.r210.R210Scan;
@@ -46,6 +49,7 @@ public final class CaptureFlowTest {
         private final LocalBroadcastManager broadcasts;
         private final ISCNIRScanSDK.ScanResults[] sequence;
         int count;
+        boolean holdStatus;
 
         Transport(Context app, ISCNIRScanSDK.ScanResults[] sequence) {
             super(app);
@@ -72,6 +76,7 @@ public final class CaptureFlowTest {
         }
 
         @Override public void getDeviceStatus() {
+            if (holdStatus) return;
             broadcasts.sendBroadcast(new Intent(ISCNIRScanSDK.ACTION_STATUS)
                     .putExtra(ISCNIRScanSDK.EXTRA_BATT, 90)
                     .putExtra(ISCNIRScanSDK.EXTRA_ERR_BYTE, new byte[20])
@@ -117,12 +122,21 @@ public final class CaptureFlowTest {
     }
 
     @Test public void twoScansThroughBroadcastsAndExplicitAppend() throws Exception {
-        ISCNIRScanSDK.ScanResults[] data = new ISCNIRScanSDK.ScanResults[2];
+        verifyPair(false);
+    }
+
+    @Test public void lateStatusCannotAddAnUnverifiedPointAndRetryWorks() throws Exception {
+        verifyPair(true);
+    }
+
+    private void verifyPair(boolean interrupt) throws Exception {
+        ISCNIRScanSDK.ScanResults[] data = new ISCNIRScanSDK.ScanResults[3];
         for (int i = 0; i < 2; i++) {
             try (InputStream in = context.getAssets().open("r210/examples/column-0" + (i + 1) + ".csv")) {
                 data[i] = OfflineScreeningTest.sensorData(R210Scan.read(in));
             }
         }
+        data[2] = data[1]; // Retry the second measurement after the lost status.
         Transport fake = new Transport(context, data);
         runner.interceptActivityUsing(new SingleActivityFactory<ScanViewActivity>(ScanViewActivity.class) {
             @Override protected ScanViewActivity create(Intent launch) {
@@ -151,13 +165,46 @@ public final class CaptureFlowTest {
             reportView(scenario, "追加测点", true);
             scenario.onActivity(host -> assertEquals("同一样品 · 第 2 条",
                     ((TextView) host.findViewById(R.id.screening_state)).getText().toString()));
+            if (interrupt) verifyTimedOutAppend(scenario, fake);
             scan(scenario, 2);
             reportView(scenario, "49.3%", false);
             reportView(scenario, "测点 2", true);
             reportView(scenario, "35.2%", false);
-            assertEquals(2, fake.count);
+            assertEquals(interrupt ? 3 : 2, fake.count);
         } finally {
             runner.useDefaultInterceptingActivityFactory();
         }
+    }
+
+    private void verifyTimedOutAppend(ActivityScenario<ScanViewActivity> scenario, Transport fake) throws Exception {
+        CountDownLatch timeout = new CountDownLatch(1);
+        scenario.onActivity(host -> {
+            fake.holdStatus = true;
+            host.getSupportFragmentManager().registerFragmentLifecycleCallbacks(
+                    new FragmentManager.FragmentLifecycleCallbacks() {
+                        @Override public void onFragmentStarted(FragmentManager manager, Fragment fragment) {
+                            if (fragment instanceof GeneralMessageDialogFragment) timeout.countDown();
+                        }
+                    }, false);
+            assertTrue(host.findViewById(R.id.start_scan_button).performClick());
+        });
+        assertTrue("Missing status left the capture page locked", timeout.await(22, TimeUnit.SECONDS));
+        scenario.onActivity(host -> {
+            DialogFragment message = (DialogFragment) host.getSupportFragmentManager()
+                    .findFragmentByTag("showDialog called.");
+            assertNotNull(message);
+            message.dismissNow();
+            fake.holdStatus = false;
+            fake.getDeviceStatus();
+        });
+        runner.waitForIdleSync();
+        scenario.onActivity(host -> {
+            ScreeningViewModel vm = new ViewModelProvider(host).get(ScreeningViewModel.class);
+            assertFalse(vm.busy());
+            assertEquals(1, vm.pointCount());
+            assertEquals(52.7, vm.snapshot().result.combined.components.get(0).displayAmount, 0);
+            assertTrue(host.findViewById(R.id.start_scan_button).isEnabled());
+            assertEquals("同一样品 · 第 2 条", ((TextView) host.findViewById(R.id.screening_state)).getText().toString());
+        });
     }
 }

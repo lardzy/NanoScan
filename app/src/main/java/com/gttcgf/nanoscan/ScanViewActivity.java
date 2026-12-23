@@ -30,6 +30,7 @@ import android.content.pm.PackageManager;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.util.Log;
 import android.view.View;
 import android.view.animation.Animation;
@@ -290,6 +291,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     private boolean localPrediction = true;
     private boolean appendNext, awaitingLocalStatus, reopenScreening;
     private int[] scanReference;
+    private final Handler scanHandler = new Handler(Looper.getMainLooper());
+    private final Runnable statusTimeout = this::onLocalStatusTimeout;
 
     public static String GetLampTimeString(long lamptime) {
         String lampusage = "";
@@ -831,10 +834,11 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     // 执行扫描
     private void PerformScan(long delayTime) {
+        scanHandler.removeCallbacks(statusTimeout);
         awaitingLocalStatus = false;
         scanReference = null;
-        Handler handler = new Handler();
-        handler.postDelayed(() -> {
+        scanHandler.postDelayed(() -> {
+            if (isFinishing() || isDestroyed()) return;
             // 判断是否处于扫描过程中
             isDeviceScanning = true;
             scanViewModel.setScanning(true);
@@ -1172,6 +1176,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     @Override
     protected void onDestroy() {
+        scanHandler.removeCallbacksAndMessages(null);
         super.onDestroy();
         Log.e(TAG, "扫描页-onDestroy called");
         // 改变光源状态，避免软件退出后光源常亮
@@ -1642,8 +1647,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             }
             // Local inference needs the current scan and its device status, never
             // the optional ADC/time-stamp footer used by the legacy CSV server.
-            if (isDeviceScanning && offlineScan()) {
-                if (awaitingLocalStatus) scanComplete();
+            if (offlineScan()) {
+                if (isDeviceScanning && awaitingLocalStatus) scanComplete();
                 return;
             }
             // 请求获取灯源ADC
@@ -1790,7 +1795,19 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     }
 
+    private void onLocalStatusTimeout() {
+        if (!isDeviceScanning || !awaitingLocalStatus) return;
+        awaitingLocalStatus = false;
+        isDeviceScanning = false;
+        scanViewModel.setScanning(false);
+        enableAllComponent(true);
+        updateScreeningControls();
+        showDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR, "未收到仪器状态",
+                "本次光谱未加入样品，已有结果不变。请检查蓝牙连接后重测。", false, "R210");
+    }
+
     private void runLocalScreening() {
+        scanHandler.removeCallbacks(statusTimeout);
         awaitingLocalStatus = false;
         boolean append = appendNext;
         appendNext = false;
@@ -2375,6 +2392,11 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     return;
                 }
                 awaitingLocalStatus = offlineScan() && isDeviceScanning;
+                // Start only after SCAN_DATA. A long acquisition must not consume the status timeout.
+                if (awaitingLocalStatus) {
+                    scanHandler.removeCallbacks(statusTimeout);
+                    scanHandler.postDelayed(statusTimeout, CONNECTION_TIMEOUT);
+                }
                 Log.d(TAG, "扫描页-Scan_Spectrum_Data扫描数据成功获取，measureTime:" + measureTime + "\nScan_Spectrum_Data.length:" + Scan_Spectrum_Data.getLength());
                 mXValues.clear();
                 mReflectanceFloat.clear();

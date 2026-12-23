@@ -21,6 +21,8 @@ import com.gttcgf.nanoscan.ui.common.UiEvent;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -31,6 +33,7 @@ import java.util.concurrent.Executors;
 /** One draft per host activity. Only a completed, validated operation can replace it. */
 public final class ScreeningViewModel extends AndroidViewModel {
     private static final ExecutorService WORKER = Executors.newSingleThreadExecutor();
+    private static final DateTimeFormatter CAPTURE_TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.ROOT);
     // Accessed exclusively on WORKER. Contains no scans or account state.
     private static FastScreening engine;
 
@@ -104,9 +107,11 @@ public final class ScreeningViewModel extends AndroidViewModel {
 
     public void device(R210Scan scan, boolean append) {
         Sample previous = snapshot().sample;
+        // The point index changes after a removal. Keep its recording time stable in the chart and export.
+        String label = "采集于 " + LocalTime.now().format(CAPTURE_TIME);
         run("正在本机分析光谱…", () -> {
             List<R210Scan> scans = Collections.singletonList(scan);
-            List<String> names = Collections.singletonList("仪器采集 " + (append && previous != null ? previous.size() + 1 : 1));
+            List<String> names = Collections.singletonList(label);
             if (append && previous == null) throw new IllegalArgumentException("原样品已关闭，请重新采集");
             Sample sample = append ? previous.append(Sample.Source.DEVICE, scans, names)
                     : new Sample(Sample.Source.DEVICE, "仪器样品", scans, names, 0);
