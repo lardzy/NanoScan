@@ -1,8 +1,10 @@
 package com.gttcgf.nanoscan.screening;
 
+import com.gttcgf.nanoscan.NirSpectralData;
+import com.gttcgf.nanoscan.PredictionResultDescription;
+import com.gttcgf.nanoscan.mEntry;
 import com.gttcgf.nanoscan.r210.FastScreening;
 import com.gttcgf.nanoscan.r210.R210Scan;
-import com.gttcgf.nanoscan.PredictionResultDescription;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -14,6 +16,9 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.ObjectInputStream;
+import java.io.ObjectOutputStream;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
@@ -132,6 +137,50 @@ public class RecordStoreTest {
         }
         assertTrue(SpectrumRecord.filter(all, SpectrumRecord.Scope.UNASSIGNED, "").isEmpty());
         assertTrue(SpectrumRecord.filter(all, SpectrumRecord.Scope.ALL, "2025年08月10日").isEmpty());
+    }
+
+    @Test public void captureOnlyRestoresAllFourCurvesAndSampleLabel() throws Exception {
+        ArrayList<String> wavelengths = new ArrayList<>();
+        ArrayList<mEntry> absorbance = new ArrayList<>(), reflectance = new ArrayList<>();
+        ArrayList<mEntry> intensity = new ArrayList<>(), reference = new ArrayList<>();
+        for (int i = 0; i < 228; i++) {
+            float nm = 902f + 3.5f * i;
+            float signal = 20000f + i, ref = 100000f + i;
+            wavelengths.add(Float.toString(nm));
+            absorbance.add(new mEntry(nm, (float) -Math.log10(signal / ref)));
+            reflectance.add(new mEntry(nm, signal / ref));
+            intensity.add(new mEntry(nm, signal));
+            reference.add(new mEntry(nm, ref));
+        }
+        NirSpectralData scan = new NirSpectralData("instrument", wavelengths, absorbance,
+                reflectance, intensity, reference, null);
+        scan.labelCapture("面料 012 正面", "Column");
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ObjectOutputStream out = new ObjectOutputStream(bytes)) {
+            out.writeObject(scan);
+        }
+        NirSpectralData restored;
+        try (ObjectInputStream in = new ObjectInputStream(new ByteArrayInputStream(bytes.toByteArray()))) {
+            restored = (NirSpectralData) in.readObject();
+        }
+        assertEquals(scan.getFileNamePrefix(), restored.getFileNamePrefix());
+        assertEquals("instrument", restored.getDeviceMAC());
+        assertEquals("面料 012 正面", restored.getCaptureName());
+        assertEquals("Column", restored.getCaptureMode());
+        assertTrue(restored.getPredictResults().isEmpty());
+        assertEquals(wavelengths, restored.getmXValues());
+        assertSameCurve(absorbance, restored.getmAbsorbanceFloat());
+        assertSameCurve(reflectance, restored.getmReflectanceFloat());
+        assertSameCurve(intensity, restored.getmIntensityFloat());
+        assertSameCurve(reference, restored.getmReferenceFloat());
+    }
+
+    private static void assertSameCurve(List<mEntry> expected, List<mEntry> actual) {
+        assertEquals(expected.size(), actual.size());
+        for (int i = 0; i < expected.size(); i++) {
+            assertEquals(expected.get(i).getX(), actual.get(i).getX(), 0f);
+            assertEquals(expected.get(i).getY(), actual.get(i).getY(), 0f);
+        }
     }
 
     @Test public void captureOnlyIndexesNameAndModeWithoutClaimingAPrediction() {
