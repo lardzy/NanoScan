@@ -2,6 +2,7 @@ package com.gttcgf.nanoscan.screening;
 
 import com.gttcgf.nanoscan.r210.FastScreening;
 import com.gttcgf.nanoscan.r210.R210Scan;
+import com.gttcgf.nanoscan.PredictionResultDescription;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -15,6 +16,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -75,5 +77,60 @@ public class RecordStoreTest {
             }
         }
         assertEquals(2, count);
+    }
+
+    @Test public void deviceIdentitySurvivesEditsButIsNeverWrittenToExport() throws IOException {
+        String mac = "AA:00:10:AB:DC:10";
+        String id = Sample.deviceKey(mac);
+        assertEquals(id, Sample.deviceKey(" aa-00-10-ab-dc-10 "));
+        Sample pair = new Sample(Sample.Source.DEVICE, "样品", Arrays.asList(read(1), read(2)),
+                Arrays.asList("正面", "反面"), 0, id);
+        Sample first = pair.named("样品-1").withGiven(1).without(1);
+        assertEquals(id, first.deviceId);
+        assertThrows(IllegalArgumentException.class, () -> first.append(Sample.Source.DEVICE,
+                Collections.singletonList(read(2)), Collections.singletonList("反面"), Sample.deviceKey("B")));
+        assertEquals(id, first.append(Sample.Source.DEVICE, Collections.singletonList(read(2)),
+                Collections.singletonList("反面"), id).deviceId);
+        FastScreening engine = new FastScreening(file -> new FileInputStream(new File(ROOT, file)));
+        FastScreening.Result result = engine.analyze(pair.scans, 0);
+        RecordStore store = new RecordStore(dir.getRoot(), "one");
+        store.save(pair, result);
+        RecordStore.Entry entry = store.list().get(0);
+        assertEquals(id, store.open(entry).deviceId);
+        RecordStore other = new RecordStore(dir.getRoot(), "other");
+        assertThrows(IOException.class, () -> other.open(entry));
+        assertFalse(other.delete(entry));
+        // An exported archive has the same metadata fields as version 0.10.0.
+        File old = new File(new File(dir.getRoot(), "r210").listFiles()[0], "old.zip");
+        RecordStore.write(new java.io.FileOutputStream(old), pair, result);
+        try (ZipInputStream zip = new ZipInputStream(new FileInputStream(old))) {
+            assertEquals("sample.properties", zip.getNextEntry().getName());
+            java.util.Properties props = new java.util.Properties();
+            props.load(zip);
+            assertNull(props.getProperty("device"));
+        }
+        java.nio.file.Files.write(new File(old.getParent(), "damaged.zip").toPath(), new byte[]{0, 1});
+        List<SpectrumRecord> rows = SpectrumRecord.saved(dir.getRoot(), "one", mac, Collections.singletonMap(mac, "实验仪器"));
+        assertEquals(2, rows.size());
+        assertEquals(1, SpectrumRecord.filter(rows, SpectrumRecord.Scope.CURRENT, "实验仪器 样品 ＣｏｌＵＭＮ 正面").size());
+        assertEquals(1, SpectrumRecord.filter(rows, SpectrumRecord.Scope.UNASSIGNED,
+                "未关联 " + result.combined.components.get(0).fiber).size());
+        assertEquals(0, SpectrumRecord.filter(rows, SpectrumRecord.Scope.ALL, "样品 Hadamard").size());
+        assertEquals(0, SpectrumRecord.filter(SpectrumRecord.saved(dir.getRoot(), "one", "B", Collections.emptyMap()),
+                SpectrumRecord.Scope.CURRENT, "").size());
+        assertTrue(store.delete(entry));
+        assertEquals(1, store.list().size());
+    }
+
+    @Test public void legacyQueryMatchesWordsDatesAndFilename() {
+        SpectrumRecord old = SpectrumRecord.legacy("NIR-189_20250809_113312",
+                new PredictionResultDescription("20250809_113312", "棉 70% / 涤纶 30%"), "检测室", "a", true);
+        assertEquals("2025-08-09 11:33:12", old.date);
+        List<SpectrumRecord> all = Collections.singletonList(old);
+        for (String query : Arrays.asList("189 2025年08月09日 棉", "nIr189", "11:33 涤纶", "2025/08/09", "旧版 单点")) {
+            assertEquals(query, 1, SpectrumRecord.filter(all, SpectrumRecord.Scope.CURRENT, query).size());
+        }
+        assertTrue(SpectrumRecord.filter(all, SpectrumRecord.Scope.UNASSIGNED, "").isEmpty());
+        assertTrue(SpectrumRecord.filter(all, SpectrumRecord.Scope.ALL, "2025年08月10日").isEmpty());
     }
 }

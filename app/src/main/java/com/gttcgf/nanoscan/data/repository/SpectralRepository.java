@@ -5,7 +5,9 @@ import android.content.SharedPreferences;
 
 import com.gttcgf.nanoscan.LocalReferenceIntensity;
 import com.gttcgf.nanoscan.NirSpectralData;
+import com.gttcgf.nanoscan.DeviceItem;
 import com.gttcgf.nanoscan.PredictionResultDescription;
+import com.gttcgf.nanoscan.screening.SpectrumRecord;
 import com.gttcgf.nanoscan.R;
 import com.gttcgf.nanoscan.tools.SpectralDataUtils;
 
@@ -16,6 +18,8 @@ import java.io.IOException;
 import java.io.ObjectInputStream;
 import java.io.ObjectOutputStream;
 import java.text.SimpleDateFormat;
+import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.LinkedHashMap;
 
@@ -26,19 +30,45 @@ public class SpectralRepository {
         this.appContext = context.getApplicationContext();
     }
 
-    public LinkedHashMap<String, PredictionResultDescription> loadSpectralIndex(String userPhoneNumber, String deviceMac) {
-        SpectralDataUtils.loadSpectralFileMapFromFile(appContext, userPhoneNumber, deviceMac);
-        return new LinkedHashMap<>(SpectralDataUtils.userSpectralFileMap);
+    public List<SpectrumRecord> records(String account, DeviceItem device, List<DeviceItem> devices) {
+        Map<String, String> names = new LinkedHashMap<>();
+        for (DeviceItem item : devices) names.put(item.getDeviceMac(), item.getDeviceName());
+        String mac = device.getDeviceMac();
+        names.put(mac, device.getDeviceName());
+        // Removing a pairing did not delete old spectra. Include those indexes in account-wide searches.
+        String prefix = account + "_";
+        String suffix = "_userSpectralFileMap.ser";
+        for (String file : appContext.fileList()) {
+            if (!file.startsWith(prefix) || !file.endsWith(suffix) || file.length() <= prefix.length() + suffix.length()) continue;
+            String key = file.substring(prefix.length(), file.length() - suffix.length());
+            if (android.bluetooth.BluetoothAdapter.checkBluetoothAddress(key.toUpperCase(Locale.ROOT))) {
+                names.putIfAbsent(key, "已移除的仪器");
+            }
+        }
+        List<SpectrumRecord> rows = SpectrumRecord.saved(appContext.getNoBackupFilesDir(), account, mac, names);
+        for (Map.Entry<String, String> item : names.entrySet()) {
+            for (Map.Entry<String, PredictionResultDescription> legacy :
+                    loadSpectralIndex(account, item.getKey()).entrySet()) {
+                rows.add(SpectrumRecord.legacy(legacy.getKey(), legacy.getValue(), item.getValue(),
+                        item.getKey(), mac.equalsIgnoreCase(item.getKey())));
+            }
+        }
+        rows.sort(SpectrumRecord.NEWEST);
+        return rows;
     }
 
-    public boolean deleteSpectralRecord(String userPhoneNumber, String deviceMac, String fileName) {
-        PredictionResultDescription removed = SpectralDataUtils.userSpectralFileMap.remove(fileName);
-        if (removed == null) {
-            return false;
+    public LinkedHashMap<String, PredictionResultDescription> loadSpectralIndex(String account, String device) {
+        try {
+            return SpectralDataUtils.readIndex(appContext, account, device);
+        } catch (IOException | RuntimeException error) {
+            android.util.Log.w("NanoScan", "跳过无法读取的旧光谱索引", error);
+            return new LinkedHashMap<>();
         }
-        boolean mapSaved = SpectralDataUtils.saveSpectrumFileMapToLocal(appContext, userPhoneNumber, deviceMac);
-        boolean spectralDeleted = SpectralDataUtils.deleteNirSpectralDataFile(appContext, userPhoneNumber, fileName);
-        return mapSaved && spectralDeleted;
+    }
+
+    public boolean deleteSpectralRecord(String account, SpectrumRecord record) {
+        if (record.isQuick()) return record.deleteSaved(appContext.getNoBackupFilesDir(), account);
+        return SpectralDataUtils.deleteRecord(appContext, account, record.legacyMac, record.legacyFile);
     }
 
     public boolean saveSpectrum(String userPhoneNumber, NirSpectralData nirSpectralData) {
@@ -73,6 +103,10 @@ public class SpectralRepository {
         } catch (IOException exception) {
             return false;
         }
+    }
+
+    public boolean hasReference(String deviceMac) {
+        return new File(appContext.getFilesDir(), appContext.getString(R.string.file_localReferenceIntensity, deviceMac)).isFile();
     }
 
     public boolean deleteReferenceIntensity(String deviceMac) {

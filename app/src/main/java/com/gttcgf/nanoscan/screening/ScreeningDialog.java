@@ -57,6 +57,30 @@ public final class ScreeningDialog extends DialogFragment implements ScreeningPa
         void prepareNextMeasurement(boolean sameSample);
     }
 
+    public static final String RECORDS_CHANGED = "screening.records.changed";
+
+    public static void preview(FragmentActivity host, SpectrumRecord row) {
+        ScreeningViewModel model = new ViewModelProvider(host).get(ScreeningViewModel.class);
+        if (model.busy() || !row.isQuick()) return;
+        Runnable open = () -> {
+            if (host.isFinishing() || host.getSupportFragmentManager().isStateSaved()) return;
+            model.open(row.entry);
+            showOn(host);
+        };
+        ScreeningViewModel.State old = model.snapshot();
+        if (old.sample != null && !old.saved && old.sample.source != Sample.Source.EXAMPLE) {
+            new MaterialAlertDialogBuilder(host).setTitle("当前样品尚未保存")
+                    .setMessage("继续打开其他记录会放弃当前草稿。")
+                    .setNegativeButton("返回草稿", (dialog, which) -> showOn(host))
+                    .setPositiveButton("继续打开", (dialog, which) -> open.run()).show();
+        } else open.run();
+    }
+
+    @Override public void onDismiss(@NonNull android.content.DialogInterface dialog) {
+        if (isAdded()) getParentFragmentManager().setFragmentResult(RECORDS_CHANGED, new Bundle());
+        super.onDismiss(dialog);
+    }
+
     public static void showOn(FragmentActivity host) {
         FragmentManager manager = host.getSupportFragmentManager();
         if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null && !host.isFinishing()) {

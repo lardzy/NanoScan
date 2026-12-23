@@ -2,6 +2,7 @@ package com.gttcgf.nanoscan.tools;
 
 import android.content.Context;
 import android.util.Log;
+import android.util.AtomicFile;
 
 import com.github.mikephil.charting.data.Entry;
 import com.gttcgf.nanoscan.mEntry;
@@ -25,128 +26,102 @@ import java.util.Map;
 public class SpectralDataUtils {
     private static final String TAG = "SpectralDataUtils";
     public static final int STORAGE_MAXIMUM = 10000;
-    // Set集合中，值为光谱文件全名
-    public static LinkedHashMap<String, PredictionResultDescription> userSpectralFileMap = new LinkedHashMap<>();
-
     private SpectralDataUtils() {
         throw new UnsupportedOperationException("Utility class");
     }
 
-    // 同时保存光谱文件、光谱索引文件
-    public static boolean saveSpectrumFileToLocal(Context context, String userPhoneNumber, NirSpectralData nirSpectralData) {
-        // 将光谱数据保存至本地
-        if (userPhoneNumber.isEmpty() || nirSpectralData == null) {
-            return false;
-        }
+    // A legacy index belongs to one account and one instrument. Never reuse the last screen's map.
+    private static AtomicFile index(Context context, String phone, String device) {
+        return new AtomicFile(new File(context.getFilesDir(),
+                context.getString(R.string.file_userSpectralFileMap, phone, device)));
+    }
 
+    public static synchronized LinkedHashMap<String, PredictionResultDescription> readIndex(
+            Context context, String phone, String device) throws IOException {
+        LinkedHashMap<String, PredictionResultDescription> entries = new LinkedHashMap<>();
+        if (phone.isEmpty() || device.isEmpty()) return entries;
+        AtomicFile file = index(context, phone, device);
+        if (!file.getBaseFile().exists()) return entries;
+        try (ObjectInputStream stream = new ObjectInputStream(file.openRead())) {
+            Object data = stream.readObject();
+            if (!(data instanceof Map)) throw new IOException("光谱索引格式有误");
+            for (Map.Entry<?, ?> item : ((Map<?, ?>) data).entrySet()) {
+                if (!(item.getKey() instanceof String) || !(item.getValue() instanceof PredictionResultDescription)) {
+                    throw new IOException("光谱索引条目有误");
+                }
+                entries.put((String) item.getKey(), (PredictionResultDescription) item.getValue());
+            }
+        } catch (ClassNotFoundException e) {
+            throw new IOException("无法识别光谱索引", e);
+        }
+        return entries;
+    }
+
+    private static void writeIndex(AtomicFile file, LinkedHashMap<String, PredictionResultDescription> entries)
+            throws IOException {
+        FileOutputStream stream = file.startWrite();
         try {
-            // 光谱文件夹路径名称格式为手机号
-            File userDir = new File(context.getFilesDir(), userPhoneNumber);
-            if (!userDir.exists()) {
-                if (!userDir.mkdirs()) {
-                    Log.e(TAG, "Failed to create directory for user: " + userPhoneNumber);
-                    return false;
-                }
-                Log.d(TAG, "saveSpectrumFileToLocal: 文件夹创建成功。");
-            }
-            // 获得光谱文件名
-            String fileName = nirSpectralData.getFileNamePrefix();
-            if (fileName != null && !fileName.isEmpty()) {
-                // 创建光谱file对象，指定路径和文件名
-                File spectrumFile = new File(userDir, context.getString(R.string.file_nirSpectralData, fileName));
-                File userSpectralFileMapFile = new File(context.getFilesDir(), context.getString(R.string.file_userSpectralFileMap, userPhoneNumber,
-                        nirSpectralData.getDeviceMAC()));
-
-                if (!spectrumFile.exists()) {
-                    try (FileOutputStream fos = new FileOutputStream(spectrumFile);
-                         FileOutputStream fos_map = new FileOutputStream(userSpectralFileMapFile);
-                         ObjectOutputStream oos = new ObjectOutputStream(fos);
-                         ObjectOutputStream oos_map = new ObjectOutputStream(fos_map)) {
-                        // 当达到设定上限
-                        if (userSpectralFileMap.size() == STORAGE_MAXIMUM) {
-                            // 获得最早元素
-                            Map.Entry<String, PredictionResultDescription> earliest = userSpectralFileMap.entrySet().iterator().next();
-                            // 索引集合中删除元素
-                            userSpectralFileMap.remove(earliest.getKey());
-                            // 本地文件中删除该文件
-                            File earliestFile = new File(userDir, context.getString(R.string.file_nirSpectralData, earliest.getKey()));
-                            boolean deleted = earliestFile.delete();
-                            Log.e(TAG, "saveSpectrumFileToLocal: 由于超出本地保存光谱上限，现删除：" + earliest + "，删除结果：" + deleted);
-                        }
-                        // 写入光谱序列化对象
-                        oos.writeObject(nirSpectralData);
-                        // 将光谱文件名称保存到set集合中
-                        userSpectralFileMap.put(fileName, new PredictionResultDescription(nirSpectralData.getDateTime(),
-                                nirSpectralData.getPredictResultsDescription()));
-                        // TODO: 2024/8/18 提取为方法
-                        // 写入光谱索引序列化对象
-                        oos_map.writeObject(userSpectralFileMap);
-                        if (spectrumFile.exists() && userSpectralFileMapFile.exists()) {
-                            Log.d(TAG, "saveSpectrumFileToLocal: 光谱保存成功！" + spectrumFile.getAbsoluteFile());
-                            return true;
-                        }
-                    } catch (IOException e) {
-                        // 出现错误则删除集合中光谱索引、删除本地光谱文件。
-                        userSpectralFileMap.remove(fileName);
-                        boolean deleted = spectrumFile.delete();
-                        Log.e(TAG, "saveSpectrumFileToLocal: 保存光谱文件失败,尝试删除光谱、并清除集合数据：" + deleted, e);
-                        return false;
-                    }
-                } else {
-                    Log.e(TAG, "saveSpectrumFileToLocal: 存在同名光谱文件", new Exception());
-                    return false;
-                }
-
-
-            }
-
-        } catch (Exception e) {
-            Log.e(TAG, "Error saving spectrum");
-            return false;
+            ObjectOutputStream output = new ObjectOutputStream(stream);
+            output.writeObject(entries);
+            output.flush();
+            file.finishWrite(stream);
+        } catch (IOException | RuntimeException error) {
+            file.failWrite(stream);
+            throw error;
         }
-        return false;
     }
 
-    // 仅保存光谱索引到本地
-    public static boolean saveSpectrumFileMapToLocal(Context context, String userPhoneNumber, String deviceMac) {
-        if (userPhoneNumber.isEmpty() || deviceMac.isEmpty()) {
-            return false;
-        }
-        // 获得光谱索引File对象
-        File userSpectralFileMapFile = new File(context.getFilesDir(), context.getString(R.string.file_userSpectralFileMap, userPhoneNumber,
-                deviceMac));
-        try (
-                FileOutputStream fos = new FileOutputStream(userSpectralFileMapFile);
-                ObjectOutputStream oos = new ObjectOutputStream(fos)
-        ) {
-            oos.writeObject(userSpectralFileMap);
-            if (userSpectralFileMapFile.exists()) {
-                Log.d(TAG, "saveSpectrumFileMapToLocal: 光谱索引文件保存成功。");
-                return true;
+    public static synchronized boolean saveSpectrumFileToLocal(Context context, String phone, NirSpectralData data) {
+        if (phone.isEmpty() || data == null) return false;
+        String id = data.getFileNamePrefix();
+        if (id == null || id.isEmpty()) return false;
+        String device = data.getDeviceMAC();
+        File dir = new File(context.getFilesDir(), phone);
+        if (!dir.isDirectory() && !dir.mkdirs()) return false;
+        File scan = new File(dir, context.getString(R.string.file_nirSpectralData, id));
+        try {
+            LinkedHashMap<String, PredictionResultDescription> entries = readIndex(context, phone, device);
+            if (!scan.createNewFile()) return false;
+            String evict = null;
+            try {
+                try (ObjectOutputStream out = new ObjectOutputStream(new FileOutputStream(scan))) {
+                    out.writeObject(data);
+                }
+                if (entries.size() >= STORAGE_MAXIMUM) {
+                    evict = entries.keySet().iterator().next();
+                    entries.remove(evict);
+                }
+                entries.put(id, new PredictionResultDescription(data.getDateTime(), data.getPredictResultsDescription()));
+                writeIndex(index(context, phone, device), entries);
+            } catch (IOException | RuntimeException error) {
+                if (!scan.delete()) Log.w(TAG, "未能清理未保存的光谱");
+                throw error;
             }
-        } catch (IOException e) {
-//            throw new RuntimeException(e);
-            Log.e(TAG, "saveSpectrumFileMapToLocal: 光谱索引文件保存失败！");
+            if (evict != null) deleteNirSpectralDataFile(context, phone, evict);
+            return true;
+        } catch (IOException | RuntimeException error) {
+            Log.w(TAG, "本机光谱保存失败", error);
             return false;
         }
-        return false;
     }
 
-    // 从本地反序列化光谱索引集合
-    public static void loadSpectralFileMapFromFile(Context context, String phoneNumber, String deviceMac) {
-        if (phoneNumber.isEmpty() || deviceMac.isEmpty()) {
-            return;
+    public static synchronized boolean deleteRecord(Context context, String phone, String device, String id) {
+        try {
+            LinkedHashMap<String, PredictionResultDescription> entries = readIndex(context, phone, device);
+            PredictionResultDescription previous = entries.remove(id);
+            if (previous == null) return false;
+            AtomicFile file = index(context, phone, device);
+            File scan = new File(new File(context.getFilesDir(), phone),
+                    context.getString(R.string.file_nirSpectralData, id));
+            writeIndex(file, entries);
+            if (!scan.exists() || scan.delete()) return true;
+            // Restore the index if deletion of the data failed.
+            entries.put(id, previous);
+            writeIndex(file, entries);
+        } catch (IOException | RuntimeException error) {
+            Log.w(TAG, "本机光谱删除失败", error);
         }
-        try (FileInputStream fis = context.openFileInput(context.getString(R.string.file_userSpectralFileMap, phoneNumber, deviceMac));
-             ObjectInputStream ois = new ObjectInputStream(fis)
-        ) {
-            userSpectralFileMap.clear();
-            userSpectralFileMap.putAll((LinkedHashMap<String, PredictionResultDescription>) ois.readObject());
-            Log.d(TAG, "LoadSpectralFileMapFromFile: 读取本地光谱索引成功！");
-        } catch (IOException | ClassNotFoundException e) {
-            userSpectralFileMap.clear();
-            Log.e(TAG, "LoadSpectralFileMapFromFile: 读取本地光谱索引失败！文件不存在或读取失败");
-        }
+        return false;
     }
 
     // 根据手机号、文件全名，读取红外光谱文件（文件包含图谱、预测结果）
@@ -160,7 +135,7 @@ public class SpectralDataUtils {
                     ObjectInputStream ois = new ObjectInputStream(fis)
             ) {
                 return (NirSpectralData) ois.readObject();
-            } catch (IOException | ClassNotFoundException e) {
+            } catch (IOException | ClassNotFoundException | ClassCastException e) {
                 Log.e(TAG, "readNirSpectralDataFromFile: 未根据索引找到光谱文件");
                 return null;
             }

@@ -1,172 +1,199 @@
 package com.gttcgf.nanoscan;
 
-import android.animation.ArgbEvaluator;
-import android.animation.ValueAnimator;
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
 import android.view.View;
-import android.view.animation.Animation;
-import android.view.animation.AnimationUtils;
-import android.widget.EditText;
-import android.widget.TextView;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.fragment.app.FragmentManager;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
 
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.gttcgf.nanoscan.databinding.ActivityDeviceDetailsBinding;
+import com.gttcgf.nanoscan.databinding.ModifyDeviceInformationDialogLayoutBinding;
+import com.gttcgf.nanoscan.screening.ScreeningDialog;
+import com.gttcgf.nanoscan.screening.SpectrumRecord;
 import com.gttcgf.nanoscan.tools.DeviceUiUtils;
 import com.gttcgf.nanoscan.ui.state.DeviceDetailsUiState;
 import com.gttcgf.nanoscan.viewmodel.DeviceDetailsViewModel;
 
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-
-public class DeviceDetailsActivity extends AppCompatActivity implements View.OnClickListener {
+public class DeviceDetailsActivity extends AppCompatActivity {
     private ActivityDeviceDetailsBinding binding;
     private DeviceDetailsViewModel viewModel;
-    private RecentSpectralDataListAdapter spectralDataListAdapter;
-    private Animation fadeIn;
-    private Animation fadeOut;
-    private List<DeviceDetailMenuItems> menuItems;
+    private RecentSpectralDataListAdapter adapter;
+    private final OnBackPressedCallback closeSearch = new OnBackPressedCallback(false) {
+        @Override public void handleOnBackPressed() { setSearch(false); }
+    };
 
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
-        binding = ActivityDeviceDetailsBinding.inflate(getLayoutInflater());
-        setContentView(binding.getRoot());
-
-        viewModel = new ViewModelProvider(this).get(DeviceDetailsViewModel.class);
-        DeviceItem deviceItem = (DeviceItem) getIntent().getSerializableExtra("deviceItem");
-        if (deviceItem == null) {
+    @Override protected void onCreate(Bundle savedState) {
+        super.onCreate(savedState);
+        DeviceItem device = (DeviceItem) getIntent().getSerializableExtra("deviceItem");
+        if (device == null) {
             finish();
             return;
         }
-
-        fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in);
-        fadeOut = AnimationUtils.loadAnimation(this, R.anim.fade_out);
-
-        initData();
-        initComponent();
-        observeViewModel();
-        viewModel.initialize(deviceItem);
-
-        ViewCompat.setOnApplyWindowInsetsListener(binding.main, (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+        EdgeToEdge.enable(this);
+        binding = ActivityDeviceDetailsBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+        ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
+            v.setPadding(bars.left, bars.top, bars.right, bars.bottom);
             return insets;
         });
+        viewModel = new ViewModelProvider(this).get(DeviceDetailsViewModel.class);
+        viewModel.initialize(device);
+        getOnBackPressedDispatcher().addCallback(this, closeSearch);
+        initComponent();
+        observeViewModel();
+        setSearch(savedState != null && savedState.getBoolean("searching"));
     }
 
-    @Override
-    protected void onResume() {
+    @Override protected void onResume() {
         super.onResume();
-        boolean warmUp = viewModel.getUiState().getValue() != null && viewModel.getUiState().getValue().isWarmUp();
-        viewModel.refresh(warmUp);
+        if (viewModel != null) viewModel.refresh();
     }
 
-    private void initData() {
-        menuItems = new ArrayList<>();
-        menuItems.add(new DeviceDetailMenuItems("设备详情"));
-        menuItems.add(new DeviceDetailMenuItems("删除本地参比"));
-        menuItems.add(new DeviceDetailMenuItems("删除当前设备"));
-        menuItems.add(new DeviceDetailMenuItems("检索光谱"));
-        menuItems.add(new DeviceDetailMenuItems("连接设备"));
+    @Override protected void onSaveInstanceState(@NonNull Bundle out) {
+        out.putBoolean("searching", closeSearch.isEnabled());
+        super.onSaveInstanceState(out);
     }
 
     private void initComponent() {
-        binding.rvRecentSpectralDataList.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false));
-        spectralDataListAdapter = new RecentSpectralDataListAdapter(this);
-        binding.rvRecentSpectralDataList.setAdapter(spectralDataListAdapter);
-
-        binding.scan.setOnClickListener(this);
-        binding.deviceConnectionLayout.setOnClickListener(this);
-        binding.imageButtonBack.setOnClickListener(this);
-        binding.imageButtonMenu.setOnClickListener(this);
-        binding.scan.setEnabled(false);
-
-        binding.notPreheatToggle.setOnCheckedChangeListener((compoundButton, checked) -> {
-            int colorFrom = checked ? android.graphics.Color.WHITE : android.graphics.Color.parseColor("#FFEACA");
-            int colorTo = checked ? android.graphics.Color.parseColor("#FFEACA") : android.graphics.Color.WHITE;
-            ValueAnimator colorAnimation = ValueAnimator.ofObject(new ArgbEvaluator(), colorFrom, colorTo);
-            colorAnimation.setDuration(300);
-            colorAnimation.addUpdateListener(animator -> binding.notPreheatToggle.setBackgroundTintList(android.content.res.ColorStateList.valueOf((int) animator.getAnimatedValue())));
-            colorAnimation.start();
-            binding.notPreheatToggle.setTextColor(checked ? android.graphics.Color.parseColor("#8CBEFF") : android.graphics.Color.GRAY);
-            viewModel.updateWarmUp(checked);
-        });
-
-        spectralDataListAdapter.setOnItemClickListener(new RecentSpectralDataListAdapter.OnItemClickListener() {
-            @Override
-            public void OnItemClick(int position, List<String> dataList) {
-                if (position >= 0 && position < dataList.size()) {
-                    viewModel.openSpectrumPreview(dataList.get(position));
-                }
-            }
-
-            @Override
-            public void OnItemLongClick(int position, List<String> dataList) {
-                if (position >= 0 && position < dataList.size()) {
-                    showDeleteSpectrumDialog(position, dataList);
-                }
+        adapter = new RecentSpectralDataListAdapter(this::preview, this::confirmDelete);
+        binding.rvRecentSpectralDataList.setLayoutManager(new LinearLayoutManager(this));
+        binding.rvRecentSpectralDataList.setAdapter(adapter);
+        binding.rvRecentSpectralDataList.addOnScrollListener(new RecyclerView.OnScrollListener() {
+            @Override public void onScrollStateChanged(@NonNull RecyclerView list, int state) {
+                if (state == RecyclerView.SCROLL_STATE_DRAGGING) hideKeyboard();
             }
         });
+        binding.imageButtonBack.setOnClickListener(v -> getOnBackPressedDispatcher().onBackPressed());
+        binding.imageButtonMenu.setOnClickListener(v -> showMenu());
+        binding.scan.setOnClickListener(v -> viewModel.openScan());
+        binding.refresh.setOnClickListener(v -> viewModel.refresh());
+        binding.notPreheatToggle.setOnCheckedChangeListener((view, checked) -> viewModel.updateWarmUp(checked));
+        binding.searchAction.setOnClickListener(v -> setSearch(true));
+        binding.clearFilters.setOnClickListener(v -> {
+            binding.scopes.check(R.id.scope_all);
+            binding.searchQuery.setText("");
+            hideKeyboard();
+        });
+        binding.searchQuery.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) { }
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { }
+            @Override public void afterTextChanged(Editable s) { applyFilter(); }
+        });
+        binding.scopes.setOnCheckedStateChangeListener((group, checked) -> applyFilter());
+        binding.searchQuery.setOnEditorActionListener((v, action, event) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+            hideKeyboard();
+            return true;
+        });
+        FragmentManager manager = getSupportFragmentManager();
+        manager.setFragmentResultListener(DeviceDetailsMenuDialogFragment.KEY, this,
+                (key, result) -> menuAction(result.getInt(DeviceDetailsMenuDialogFragment.ACTION)));
+        manager.setFragmentResultListener(ScreeningDialog.RECORDS_CHANGED, this, (key, result) -> viewModel.refresh());
+    }
+
+    private void setSearch(boolean search) {
+        hideKeyboard();
+        closeSearch.setEnabled(search);
+        binding.header.setExpanded(true, false);
+        binding.deviceTypeTitle.setText(search ? R.string.library_search : R.string.device_type_nir);
+        binding.deviceDetailsLayout.setVisibility(search ? View.GONE : View.VISIBLE);
+        binding.searchControls.setVisibility(search ? View.VISIBLE : View.GONE);
+        binding.searchAction.setVisibility(search ? View.GONE : View.VISIBLE);
+        binding.emptyTitle.setText(search ? R.string.library_no_matches : R.string.library_empty);
+        binding.emptyHelp.setText(search ? R.string.library_try_again : R.string.library_empty_help);
+        binding.clearFilters.setVisibility(search ? View.VISIBLE : View.GONE);
+        if (!search) {
+            binding.scopes.check(R.id.scope_all);
+            binding.searchQuery.setText("");
+        }
+        applyFilter();
+    }
+
+    private void hideKeyboard() {
+        binding.searchQuery.clearFocus();
+        new WindowInsetsControllerCompat(getWindow(), binding.getRoot()).hide(WindowInsetsCompat.Type.ime());
+    }
+
+    private void applyFilter() {
+        SpectrumRecord.Scope scope = SpectrumRecord.Scope.CURRENT;
+        String query = "";
+        if (closeSearch.isEnabled()) {
+            int id = binding.scopes.getCheckedChipId();
+            scope = id == R.id.scope_current ? SpectrumRecord.Scope.CURRENT :
+                    id == R.id.scope_unassigned ? SpectrumRecord.Scope.UNASSIGNED : SpectrumRecord.Scope.ALL;
+            query = String.valueOf(binding.searchQuery.getText());
+        }
+        viewModel.filter(scope, query);
+        binding.rvRecentSpectralDataList.scrollToPosition(0);
+    }
+
+    private void renderList() {
+        DeviceDetailsUiState state = viewModel.getUiState().getValue();
+        if (state == null) return;
+        boolean loading = state.isLoading();
+        boolean search = closeSearch.isEnabled();
+        binding.recordCount.setText(search ? getString(R.string.library_results, adapter.getItemCount())
+                : getString(R.string.library_current_count, state.getSpectraCount()));
+        binding.progressBar.setVisibility(loading ? View.VISIBLE : View.GONE);
+        binding.refresh.setVisibility(loading ? View.GONE : View.VISIBLE);
+        binding.emptyState.setVisibility(!loading && adapter.getItemCount() == 0 ? View.VISIBLE : View.GONE);
+        binding.rvRecentSpectralDataList.setVisibility(adapter.getItemCount() == 0 ? View.GONE : View.VISIBLE);
     }
 
     private void observeViewModel() {
+        viewModel.getRecords().observe(this, records -> {
+            adapter.submit(records);
+            renderList();
+        });
         viewModel.getUiState().observe(this, state -> {
             binding.tvDeviceMac.setText(state.getDeviceItem().getDeviceMac());
             binding.tvDeviceName.setText(state.getDeviceItem().getDeviceName());
             binding.lightUsageDuration.setText(state.getTotalLampTime());
             binding.spectralReferenceUpdateDateValue.setText(state.getReferenceUpdateDate());
-            binding.numberOfSpectraCollectedValue.setText(String.valueOf(state.getSpectraCount()));
-            if (state.getBattery() > 0) {
-                binding.batteryLevel.setText(getString(R.string.battery_level, state.getBattery() + "%"));
-            } else {
-                binding.batteryLevel.setText(getString(R.string.not_available));
-            }
+            binding.batteryLevel.setText(state.getBattery() > 0 ? state.getBattery() + "%" : "—");
             binding.batteryImage.setImageResource(DeviceUiUtils.getBatteryIconRes(state.getBattery()));
-            spectralDataListAdapter.updateDataList();
-            spectralDataListAdapter.notifyDataSetChanged();
-            binding.rvRecentSpectralDataList.setVisibility(state.hasSpectra() ? View.VISIBLE : View.INVISIBLE);
-            binding.recentSpectralDataListEmpty.setVisibility(state.hasSpectra() ? View.INVISIBLE : View.VISIBLE);
-            updateLoadingState(state.isLoading());
             if (binding.notPreheatToggle.isChecked() != state.isWarmUp()) {
                 binding.notPreheatToggle.setChecked(state.isWarmUp());
             }
+            renderList();
         });
-
         viewModel.getEvents().observe(this, event -> {
             DeviceDetailsViewModel.DeviceDetailsAction action = event != null ? event.getContentIfNotHandled() : null;
-            if (action == null) {
-                return;
-            }
+            if (action == null) return;
             switch (action.getType()) {
                 case SHOW_TOAST:
                     Toast.makeText(this, action.getMessage(), Toast.LENGTH_SHORT).show();
                     break;
                 case OPEN_SCAN:
-                    Intent scanIntent = new Intent(this, ScanViewActivity.class);
-                    scanIntent.putExtra("deviceItem", action.getDeviceItem());
-                    scanIntent.putExtra("warmUp", action.isWarmUp());
-                    scanIntent.putExtra("mainFlag", true);
-                    startActivity(scanIntent);
+                    Intent intent = new Intent(this, ScanViewActivity.class);
+                    intent.putExtra("deviceItem", action.getDeviceItem());
+                    intent.putExtra("warmUp", action.isWarmUp());
+                    intent.putExtra("mainFlag", true);
+                    startActivity(intent);
                     break;
                 case OPEN_SPECTRUM_PREVIEW:
-                    Bundle bundle = new Bundle();
-                    bundle.putString("userPhoneNumber", viewModel.getUserPhoneNumber());
-                    bundle.putString("fileName", action.getFileName());
-                    SpectralPreviewDialogFragment previewDialogFragment = SpectralPreviewDialogFragment.newInstance(bundle);
-                    previewDialogFragment.show(getSupportFragmentManager(), "光谱预览");
+                    Bundle args = new Bundle();
+                    args.putString("userPhoneNumber", viewModel.getUserPhoneNumber());
+                    args.putString("fileName", action.getFileName());
+                    SpectralPreviewDialogFragment.newInstance(args).show(getSupportFragmentManager(), "光谱预览");
                     break;
                 case FINISH:
                     finish();
@@ -175,108 +202,66 @@ public class DeviceDetailsActivity extends AppCompatActivity implements View.OnC
         });
     }
 
-    private void updateLoadingState(boolean loading) {
-        binding.deviceConnectionLayout.setClickable(!loading);
-        if (loading) {
-            binding.progressBar.setVisibility(View.VISIBLE);
-            binding.progressBar.startAnimation(fadeIn);
-            binding.connectBtn.setVisibility(View.GONE);
-            binding.connectText.setVisibility(View.GONE);
-            binding.scan.setEnabled(false);
-            return;
-        }
-        binding.progressBar.startAnimation(fadeOut);
-        binding.progressBar.setVisibility(View.GONE);
-        binding.connectBtn.setVisibility(View.VISIBLE);
-        binding.connectText.setVisibility(View.VISIBLE);
-        binding.connectBtn.startAnimation(fadeIn);
-        binding.connectText.startAnimation(fadeIn);
-        binding.scan.setEnabled(true);
+    private void preview(SpectrumRecord record) {
+        hideKeyboard();
+        if (record.isQuick()) ScreeningDialog.preview(this, record);
+        else viewModel.openSpectrumPreview(record.legacyFile);
     }
 
-    private void showDeleteSpectrumDialog(int position, List<String> dataList) {
-        String fileName = dataList.get(position);
-        String dateTime = Objects.requireNonNull(com.gttcgf.nanoscan.tools.SpectralDataUtils.userSpectralFileMap.get(fileName)).getDateTime();
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("预测结果");
-        builder.setMessage(dateTime + "\n是否删除本条结果？");
-        builder.setPositiveButton("删除", (dialogInterface, i) -> viewModel.deleteSpectrum(fileName));
-        builder.setNegativeButton("取消", (dialogInterface, i) -> dialogInterface.dismiss());
-        AlertDialog alertDialog = builder.create();
-        Objects.requireNonNull(alertDialog.getWindow()).setBackgroundDrawableResource(R.drawable.rounded_rectangle);
-        alertDialog.show();
+    private void confirmDelete(SpectrumRecord record) {
+        hideKeyboard();
+        new MaterialAlertDialogBuilder(this).setTitle("删除本机记录？")
+                .setMessage(record.name + "\n" + record.detail + "\n" + record.date
+                        + "\n\n该条记录的光谱和结果将一并删除，无法撤销。")
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton("删除", (dialog, which) -> viewModel.deleteSpectrum(record)).show();
     }
 
-    @Override
-    public void onClick(View view) {
-        if (view.getId() == R.id.scan) {
-            binding.scan.setEnabled(false);
+    private void showMenu() {
+        hideKeyboard();
+        FragmentManager manager = getSupportFragmentManager();
+        if (manager.isStateSaved() || manager.findFragmentByTag(DeviceDetailsMenuDialogFragment.KEY) != null) return;
+        DeviceDetailsMenuDialogFragment.create(binding.tvDeviceName.getText().toString())
+                .showNow(manager, DeviceDetailsMenuDialogFragment.KEY);
+    }
+
+    private void menuAction(int action) {
+        if (action == R.id.menu_search) {
+            setSearch(true);
+        } else if (action == R.id.menu_connect) {
             viewModel.openScan();
-        } else if (view.getId() == R.id.device_connection_layout) {
-            boolean warmUp = viewModel.getUiState().getValue() != null && viewModel.getUiState().getValue().isWarmUp();
-            viewModel.refresh(warmUp);
-        } else if (view.getId() == R.id.imageButton_back) {
-            finish();
-        } else if (view.getId() == R.id.imageButton_menu) {
-            binding.imageButtonMenu.setEnabled(false);
-            DeviceDetailsMenuDialogFragment menuDialogFragment = getDeviceDetailsMenuDialogFragment();
-            menuDialogFragment.show(getSupportFragmentManager(), "DeviceDetailsMenuDialogFragment");
+        } else if (action == R.id.menu_info) {
+            modifyDeviceInformation();
+        } else if (action == R.id.menu_reference) {
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.library_remove_reference)
+                    .setMessage("将删除「" + binding.tvDeviceName.getText() + "」在本机的参比。下次测量前请重新更新参比。已保存的光谱不受影响。")
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton("删除参比", (dialog, which) -> viewModel.deleteReference()).show();
+        } else if (action == R.id.menu_forget) {
+            new MaterialAlertDialogBuilder(this).setTitle(R.string.library_remove_device)
+                    .setMessage("将从当前账号移除「" + binding.tvDeviceName.getText() + "」。本机记录会保留，以后连接需重新添加设备。")
+                    .setNegativeButton(R.string.cancel, null)
+                    .setPositiveButton("移除设备", (dialog, which) -> viewModel.deleteCurrentDevice()).show();
         }
-    }
-
-    private @NonNull DeviceDetailsMenuDialogFragment getDeviceDetailsMenuDialogFragment() {
-        DeviceItem deviceItem = viewModel.getUiState().getValue() != null ? viewModel.getUiState().getValue().getDeviceItem() : null;
-        DeviceDetailsMenuDialogFragment menuDialogFragment = new DeviceDetailsMenuDialogFragment(menuItems, deviceItem);
-        menuDialogFragment.setOnMenuCloseListener(() -> binding.imageButtonMenu.setEnabled(true));
-        menuDialogFragment.setActivityOnItemClickListener(position -> {
-            switch (position) {
-                case 0:
-                    modifyDeviceInformation();
-                    break;
-                case 1:
-                    viewModel.deleteReference();
-                    break;
-                case 2:
-                    viewModel.deleteCurrentDevice();
-                    break;
-                case 3:
-                    break;
-                case 4:
-                    viewModel.openScan();
-                    break;
-            }
-        });
-        return menuDialogFragment;
     }
 
     private void modifyDeviceInformation() {
-        DeviceDetailsUiState state = viewModel.getUiState().getValue();
-        if (state == null) {
-            return;
-        }
-        AlertDialog.Builder builder = new AlertDialog.Builder(this);
-        builder.setTitle("修改设备信息");
-        View view = getLayoutInflater().inflate(R.layout.modify_device_information_dialog_layout, null);
-        TextView deviceTypeInput = view.findViewById(R.id.device_type_input);
-        TextView deviceInfoInput = view.findViewById(R.id.device_info_input);
-        EditText deviceNameInput = view.findViewById(R.id.device_name_input);
-        deviceNameInput.setText(state.getDeviceItem().getDeviceName());
-        deviceTypeInput.setText(state.getDeviceItem().getDeviceType());
-        deviceInfoInput.setText(state.getDeviceItem().getDeviceMac());
-        builder.setView(view);
-        builder.setPositiveButton("确认", (dialog, which) -> {
-            String newName = deviceNameInput.getText().toString();
-            if (newName.isEmpty() || newName.length() > 20) {
-                Toast.makeText(this, "设备名称格式有误!", Toast.LENGTH_SHORT).show();
+        DeviceItem item = viewModel.getUiState().getValue().getDeviceItem();
+        ModifyDeviceInformationDialogLayoutBinding editor =
+                ModifyDeviceInformationDialogLayoutBinding.inflate(getLayoutInflater());
+        editor.deviceNameInput.setText(item.getDeviceName());
+        editor.deviceTypeInput.setText(item.getDeviceType());
+        editor.deviceInfoInput.setText(item.getDeviceMac());
+        AlertDialog dialog = new MaterialAlertDialogBuilder(this).setTitle(R.string.library_info)
+                .setView(editor.getRoot()).setNegativeButton(R.string.cancel, null)
+                .setPositiveButton("保存", null).show();
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
+            String name = editor.deviceNameInput.getText().toString().trim();
+            if (name.isEmpty() || name.length() > 20) {
+                editor.deviceNameInput.setError("请输入 1 至 20 个字符");
                 return;
             }
-            viewModel.renameDevice(newName);
+            if (name.equals(item.getDeviceName()) || viewModel.renameDevice(name)) dialog.dismiss();
         });
-        builder.setNeutralButton("删除设备", (dialog, which) -> viewModel.deleteCurrentDevice());
-        builder.setNegativeButton("取消", (dialog, which) -> {
-        });
-        AlertDialog dialog = builder.create();
-        Objects.requireNonNull(dialog.getWindow()).setBackgroundDrawableResource(R.drawable.rounded_rectangle);
-        dialog.show();
     }
 }

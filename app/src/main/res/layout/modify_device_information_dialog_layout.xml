@@ -1,73 +1,33 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:layout_marginTop="24dp"
-    android:layout_marginBottom="24dp"
-    xmlns:app="http://schemas.android.com/apk/res-auto">
-    <TextView
-        android:layout_width="wrap_content"
+    android:layout_height="wrap_content">
+    <LinearLayout
+        android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:id="@+id/device_name"
-        android:text="@string/device_information_dialog_device_name"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        android:layout_marginTop="16dp"
-        android:layout_marginStart="16dp"
-        android:textSize="16sp"
-        android:textStyle="bold"/>
-    <EditText
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:id="@+id/device_name_input"
-        app:layout_constraintTop_toTopOf="parent"
-        app:layout_constraintStart_toEndOf="@+id/device_name"
-        app:layout_constraintEnd_toEndOf="parent"
-        android:hint="@string/device_information_dialog_device_name_hint"
-        android:inputType="text"/>
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:id="@+id/device_type"
-        android:text="@string/device_information_dialog_device_type"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/device_name"
-        android:layout_marginTop="16dp"
-        android:layout_marginStart="16dp"
-        android:textSize="16sp"
-        android:textStyle="bold"/>
-    <TextView
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:id="@+id/device_type_input"
-        android:text="@string/NA"
-        app:layout_constraintStart_toEndOf="@+id/device_type"
-        app:layout_constraintTop_toBottomOf="@+id/device_name"
-        android:layout_marginTop="16dp"
-        android:layout_marginStart="16dp"
-        android:textSize="16sp"
-        android:textStyle="bold"/>
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:id="@+id/device_info"
-        android:text="@string/device_information_dialog_device_info"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/device_type"
-        android:layout_marginTop="16dp"
-        android:layout_marginStart="16dp"
-        android:textSize="16sp"
-        android:textStyle="bold"/>
-    <TextView
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:id="@+id/device_info_input"
-        android:text="@string/NA"
-        app:layout_constraintStart_toEndOf="@+id/device_type"
-        app:layout_constraintTop_toBottomOf="@+id/device_type_input"
-        android:layout_marginTop="16dp"
-        android:layout_marginStart="16dp"
-        android:textSize="16sp"
-        android:textStyle="bold"/>
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+        android:paddingHorizontal="24dp"
+        android:paddingTop="12dp"
+        android:paddingBottom="8dp"
+        android:orientation="vertical">
+        <TextView style="@style/LibraryText" android:labelFor="@id/device_name_input"
+            android:text="@string/device_information_dialog_device_name" />
+        <EditText android:id="@+id/device_name_input"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:minHeight="48dp"
+            android:hint="@string/device_information_dialog_device_name_hint"
+            android:inputType="text"
+            android:singleLine="true"
+            android:textSize="16sp" />
+        <TextView style="@style/LibraryText" android:layout_marginTop="10dp"
+            android:text="@string/device_information_dialog_device_type" />
+        <TextView android:id="@+id/device_type_input" style="@style/LibraryHeading"
+            android:layout_width="match_parent" android:layout_marginTop="4dp"
+            android:textSize="16sp" />
+        <TextView style="@style/LibraryText" android:layout_marginTop="14dp"
+            android:text="@string/device_information_dialog_device_info" />
+        <TextView android:id="@+id/device_info_input" style="@style/LibraryText"
+            android:layout_width="match_parent" android:layout_marginTop="4dp"
+            android:textIsSelectable="true" android:textColor="#20334E" android:textSize="15sp" />
+    </LinearLayout>
+</ScrollView>

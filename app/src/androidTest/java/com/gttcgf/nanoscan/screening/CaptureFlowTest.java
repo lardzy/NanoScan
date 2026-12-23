@@ -45,6 +45,8 @@ import static org.junit.Assert.*;
 /** Exercises the actual scan activity on an isolated emulator. Only the BLE transport is simulated. */
 @RunWith(AndroidJUnit4.class)
 public final class CaptureFlowTest {
+    @org.junit.Rule public final SdkState sdkState = new SdkState();
+
     private final MonitoringInstrumentation runner =
             (MonitoringInstrumentation) InstrumentationRegistry.getInstrumentation();
     private final Context context = runner.getTargetContext();

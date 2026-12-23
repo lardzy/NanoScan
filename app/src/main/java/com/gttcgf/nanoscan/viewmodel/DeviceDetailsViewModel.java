@@ -16,7 +16,15 @@ import com.gttcgf.nanoscan.data.repository.UserSessionRepository;
 import com.gttcgf.nanoscan.ui.common.UiEvent;
 import com.gttcgf.nanoscan.ui.state.DeviceDetailsUiState;
 
-import java.util.LinkedHashMap;
+import android.os.Handler;
+import android.os.Looper;
+
+import com.gttcgf.nanoscan.screening.SpectrumRecord;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 public class DeviceDetailsViewModel extends AndroidViewModel {
     public static class DeviceDetailsAction {
@@ -67,6 +75,14 @@ public class DeviceDetailsViewModel extends AndroidViewModel {
     private final UserSessionRepository userSessionRepository;
     private final DeviceRepository deviceRepository;
     private final SpectralRepository spectralRepository;
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final MutableLiveData<List<SpectrumRecord>> rows = new MutableLiveData<>(Collections.emptyList());
+    private List<SpectrumRecord> catalog = Collections.emptyList();
+    private int generation;
+    private volatile int filterId;
+    private String query = "";
+    private SpectrumRecord.Scope scope = SpectrumRecord.Scope.CURRENT;
     private DeviceItem currentDevice;
     private String userPhoneNumber = "";
 
@@ -86,24 +102,64 @@ public class DeviceDetailsViewModel extends AndroidViewModel {
     }
 
     public void initialize(DeviceItem deviceItem) {
+        if (currentDevice != null) return;
         this.currentDevice = deviceItem;
         UserSession session = userSessionRepository.getCurrentSession();
         this.userPhoneNumber = session.getPhoneNumber();
         uiState.setValue(DeviceDetailsUiState.initial(deviceItem));
-        refresh(false);
     }
 
-    public void refresh(boolean keepWarmUp) {
-        if (currentDevice == null) {
-            return;
-        }
-        LinkedHashMap<String, com.gttcgf.nanoscan.PredictionResultDescription> spectralIndex = spectralRepository.loadSpectralIndex(userPhoneNumber, currentDevice.getDeviceMac());
-        DeviceItem latestDevice = deviceRepository.findDevice(userPhoneNumber, currentDevice.getDeviceMac());
-        if (latestDevice != null) {
-            currentDevice = latestDevice;
-        }
-        DeviceLocalStatus deviceStatus = deviceRepository.readDeviceLocalStatus(currentDevice.getDeviceMac());
-        uiState.postValue(new DeviceDetailsUiState(false, currentDevice, deviceStatus.getBattery(), deviceStatus.getTotalLampTime(), deviceStatus.getReferenceUpdateTime(), spectralIndex.size(), keepWarmUp && uiState.getValue() != null && uiState.getValue().isWarmUp()));
+    public LiveData<List<SpectrumRecord>> getRecords() { return rows; }
+
+    public void filter(SpectrumRecord.Scope nextScope, String nextQuery) {
+        scope = nextScope;
+        query = nextQuery;
+        int id = ++filterId;
+        List<SpectrumRecord> snapshot = catalog;
+        worker.execute(() -> {
+            if (id != filterId) return;
+            List<SpectrumRecord> matches = SpectrumRecord.filter(snapshot, nextScope, nextQuery);
+            main.post(() -> {
+                if (id == filterId) rows.setValue(matches);
+            });
+        });
+    }
+
+    public void refresh() {
+        DeviceDetailsUiState state = uiState.getValue();
+        if (state == null) return;
+        int request = ++generation;
+        DeviceItem target = currentDevice;
+        uiState.setValue(new DeviceDetailsUiState(true, target, state.getBattery(), state.getTotalLampTime(),
+                state.getReferenceUpdateDate(), state.getSpectraCount(), state.isWarmUp()));
+        worker.execute(() -> {
+            List<DeviceItem> devices = deviceRepository.getDevices(userPhoneNumber);
+            DeviceItem latest = target;
+            for (DeviceItem item : devices) {
+                if (item.getDeviceMac().equalsIgnoreCase(target.getDeviceMac())) latest = item;
+            }
+            DeviceItem device = latest;
+            DeviceLocalStatus status = deviceRepository.readDeviceLocalStatus(device.getDeviceMac());
+            List<SpectrumRecord> index = spectralRepository.records(userPhoneNumber, device, devices);
+            int count = 0;
+            for (SpectrumRecord row : index) if (row.scope == SpectrumRecord.Scope.CURRENT) count++;
+            int currentCount = count;
+            main.post(() -> {
+                if (request != generation) return;
+                currentDevice = device;
+                catalog = index;
+                filter(scope, query);
+                uiState.setValue(new DeviceDetailsUiState(false, device, status.getBattery(), status.getTotalLampTime(),
+                        status.getReferenceUpdateTime(), currentCount, uiState.getValue().isWarmUp()));
+            });
+        });
+    }
+
+    @Override protected void onCleared() {
+        generation++;
+        filterId++;
+        worker.shutdownNow();
+        super.onCleared();
     }
 
     public void updateWarmUp(boolean warmUp) {
@@ -126,19 +182,29 @@ public class DeviceDetailsViewModel extends AndroidViewModel {
         events.setValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.OPEN_SPECTRUM_PREVIEW, null, fileName, null, false)));
     }
 
-    public boolean deleteSpectrum(String fileName) {
-        boolean deleted = spectralRepository.deleteSpectralRecord(userPhoneNumber, currentDevice.getDeviceMac(), fileName);
-        if (deleted) {
-            refresh(uiState.getValue() != null && uiState.getValue().isWarmUp());
-            events.postValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.SHOW_TOAST, fileName + " 删除成功！", null, null, false)));
-        }
-        return deleted;
+    public void deleteSpectrum(SpectrumRecord record) {
+        worker.execute(() -> {
+            boolean deleted = spectralRepository.deleteSpectralRecord(userPhoneNumber, record);
+            main.post(() -> {
+                if (worker.isShutdown()) return;
+                if (deleted) refresh();
+                toast(deleted ? "已删除本机记录" : "未能删除，请刷新记录后重试");
+            });
+        });
+    }
+
+    private void toast(String message) {
+        events.setValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.SHOW_TOAST, message, null, null, false)));
     }
 
     public boolean deleteReference() {
+        if (!spectralRepository.hasReference(currentDevice.getDeviceMac())) {
+            toast("这台仪器没有已保存的本地参比");
+            return false;
+        }
         boolean deleted = spectralRepository.deleteReferenceIntensity(currentDevice.getDeviceMac());
         if (deleted) {
-            refresh(uiState.getValue() != null && uiState.getValue().isWarmUp());
+            refresh();
             events.postValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.SHOW_TOAST, "本地参比已成功删除！", null, null, false)));
         } else {
             events.postValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.SHOW_TOAST, "本地参比删除失败！", null, null, false)));
@@ -149,7 +215,7 @@ public class DeviceDetailsViewModel extends AndroidViewModel {
     public boolean renameDevice(String newName) {
         boolean updated = deviceRepository.updateDeviceName(userPhoneNumber, currentDevice, newName);
         if (updated) {
-            refresh(uiState.getValue() != null && uiState.getValue().isWarmUp());
+            refresh();
             events.postValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.SHOW_TOAST, "修改成功", null, null, false)));
         } else {
             events.postValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.SHOW_TOAST, "修改失败", null, null, false)));
@@ -160,7 +226,7 @@ public class DeviceDetailsViewModel extends AndroidViewModel {
     public boolean deleteCurrentDevice() {
         boolean deleted = deviceRepository.deleteDevice(userPhoneNumber, currentDevice);
         if (deleted) {
-            events.postValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.SHOW_TOAST, "删除成功", null, null, false)));
+            toast("已移除设备，本机光谱记录已保留");
             events.postValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.FINISH, null, null, null, false)));
         } else {
             events.postValue(new UiEvent<>(new DeviceDetailsAction(DeviceDetailsAction.Type.SHOW_TOAST, "删除失败", null, null, false)));

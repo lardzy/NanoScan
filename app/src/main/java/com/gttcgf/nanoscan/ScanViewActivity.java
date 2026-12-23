@@ -797,7 +797,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         pb_scanning.setVisibility(View.VISIBLE);
         if (offlineScan()) return;
         // 提示到达光谱存储上限
-        int storageSpectralNumber = SpectralDataUtils.userSpectralFileMap.size();
+        int storageSpectralNumber = spectralRepository.loadSpectralIndex(userPhoneNumber, deviceItem.getDeviceMac()).size();
         if (storageSpectralNumber > (SpectralDataUtils.STORAGE_MAXIMUM * 0.95) && storageSpectralNumber < SpectralDataUtils.STORAGE_MAXIMUM) {
             // 即将到达光谱存储上限
             Toast.makeText(this, getString(R.string.storage_spectrum_reach_maximum, String.valueOf(storageSpectralNumber),
@@ -1793,7 +1793,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         enableAllComponent(true);
         try {
             R210Scan scan = R210DeviceReader.read(model_name, Scan_Spectrum_Data, scanReference, errbyte);
-            screening.device(scan, append);
+            screening.device(scan, append, deviceItem.getDeviceMac());
             if (isStopped || getSupportFragmentManager().isStateSaved()) reopenScreening = true;
             else ScreeningDialog.showOn(this);
         } catch (IllegalArgumentException e) {

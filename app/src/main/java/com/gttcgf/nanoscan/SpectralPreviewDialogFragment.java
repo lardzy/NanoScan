@@ -100,6 +100,13 @@ public class SpectralPreviewDialogFragment extends DialogFragment implements Vie
         vp_spectral_chart_pages = view.findViewById(R.id.vp_spectral_chart_pages);
         tv_preview_result = view.findViewById(R.id.tv_preview_result);
         btn_button_cancel = view.findViewById(R.id.btn_button_cancel);
+        if (nirSpectralData == null) {
+            tv_preview_result.setText("记录的光谱文件缺失或损坏，无法预览。");
+            spectral_tabLayout.setVisibility(View.GONE);
+            vp_spectral_chart_pages.setVisibility(View.GONE);
+            btn_button_cancel.setOnClickListener(button -> dismiss());
+            return;
+        }
         chartPagerAdapter = new ChartPagerAdapter(requireActivity(), charts);
         vp_spectral_chart_pages.setAdapter(chartPagerAdapter);
         btn_button_cancel.setOnClickListener(this);

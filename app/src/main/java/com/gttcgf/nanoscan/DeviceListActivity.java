@@ -163,15 +163,24 @@ public class DeviceListActivity extends AppCompatActivity {
             // 将修改后的数据写入文件
             SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList);
         });
-        builder.setNeutralButton("删除设备", (dialog, which) -> {
-            itemList.remove(position);
-            adapter.notifyItemRemoved(position);
-            adapter.notifyItemRangeChanged(position, itemList.size() - position);
-            Toast.makeText(DeviceListActivity.this, "删除成功", Toast.LENGTH_SHORT).show();
-            // 更新数据并保存到文件
-            SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList);
-            updateEmptyState();
-        });
+        DeviceItem selected = itemList.get(position);
+        builder.setNeutralButton("删除设备", (dialog, which) ->
+                new AlertDialog.Builder(this).setTitle(R.string.library_remove_device)
+                        .setMessage("将移除「" + selected.getDeviceName() + "」，本机光谱记录会保留。")
+                        .setNegativeButton(R.string.cancel, null)
+                        .setPositiveButton("移除设备", (confirm, index) -> {
+                            int current = itemList.indexOf(selected);
+                            if (current < 0) return;
+                            itemList.remove(current);
+                            if (!SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList)) {
+                                itemList.add(current, selected);
+                                Toast.makeText(this, "移除设备失败", Toast.LENGTH_SHORT).show();
+                                return;
+                            }
+                            adapter.notifyItemRemoved(current);
+                            adapter.notifyItemRangeChanged(current, itemList.size() - current);
+                            updateEmptyState();
+                        }).show());
         builder.setNegativeButton("取消", (dialog, which) -> {
         });
         // 创建AlertDialog

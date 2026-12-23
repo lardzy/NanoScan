@@ -106,15 +106,20 @@ public final class ScreeningViewModel extends AndroidViewModel {
     }
 
     public void device(R210Scan scan, boolean append) {
+        device(scan, append, null);
+    }
+
+    public void device(R210Scan scan, boolean append, String mac) {
         Sample previous = snapshot().sample;
+        String device = Sample.deviceKey(mac);
         // The point index changes after a removal. Keep its recording time stable in the chart and export.
         String label = "采集于 " + LocalTime.now().format(CAPTURE_TIME);
         run("正在本机分析光谱…", () -> {
             List<R210Scan> scans = Collections.singletonList(scan);
             List<String> names = Collections.singletonList(label);
             if (append && previous == null) throw new IllegalArgumentException("原样品已关闭，请重新采集");
-            Sample sample = append ? previous.append(Sample.Source.DEVICE, scans, names)
-                    : new Sample(Sample.Source.DEVICE, "仪器样品", scans, names, 0);
+            Sample sample = append ? previous.append(Sample.Source.DEVICE, scans, names, device)
+                    : new Sample(Sample.Source.DEVICE, "仪器样品", scans, names, 0, device);
             return analyze(sample, false);
         });
     }

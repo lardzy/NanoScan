@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="library_search">检索光谱</string>
+    <string name="library_menu">设备菜单</string>
+    <string name="library_connect">连接设备</string>
+    <string name="library_info">设备详情</string>
+    <string name="library_remove_reference">删除本地参比</string>
+    <string name="library_remove_device">删除当前设备</string>
+    <string name="library_refresh">刷新本机记录</string>
+    <string name="library_title">本机记录</string>
+    <string name="library_current_count">本机记录 %1$d</string>
+    <string name="library_results">检索结果 · %1$d 条记录</string>
+    <string name="library_search_hint">样品名、日期、纤维或模式</string>
+    <string name="library_all">本机全部</string>
+    <string name="library_here">当前仪器</string>
+    <string name="library_unassigned">未关联</string>
+    <string name="library_empty">这台仪器还没有本机记录</string>
+    <string name="library_empty_help">采集后在结果页保存样品，即可在这里查看。\n已有的导入文件和旧快筛记录可在「未关联」中查找。</string>
+    <string name="library_no_matches">未找到匹配的记录</string>
+    <string name="library_try_again">可切换至「本机全部」，或减少关键词。\n多个条件用空格分开，例如「棉 Column」。</string>
+    <string name="library_clear">清空条件</string>
+    <string name="library_busy">正在读取本机记录…</string>
+    <string name="library_lamp">光源时长</string>
+    <string name="library_reference">参比更新</string>
+    <string name="library_preheat">预热光源</string>
+    <string name="library_unnamed">暂无定量结果</string>
+    <style name="LibraryIcon">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:background">?attr/selectableItemBackgroundBorderless</item>
+        <item name="tint">#425473</item>
+    </style>
+    <style name="LibraryText">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:textColor">#53657D</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="LibraryHeading" parent="LibraryText">
+        <item name="android:textColor">#172C49</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
+    <style name="LibraryAction" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">#225BB9</item>
+        <item name="iconTint">#225BB9</item>
+        <item name="iconSize">20dp</item>
+        <item name="iconPadding">4dp</item>
+    </style>
+    <style name="LibraryChip" parent="Widget.Material3.Chip.Filter">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:checkable">true</item>
+        <item name="checkedIconVisible">false</item>
+        <item name="chipStartPadding">5dp</item>
+        <item name="chipEndPadding">5dp</item>
+        <item name="textStartPadding">5dp</item>
+        <item name="textEndPadding">5dp</item>
+        <item name="chipBackgroundColor">@color/library_chip</item>
+        <item name="chipStrokeWidth">0dp</item>
+        <item name="android:textColor">#174B90</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+    <style name="LibraryMenuButton" parent="LibraryAction">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:gravity">start|center_vertical</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textColor">#20334E</item>
+        <item name="iconPadding">16dp</item>
+        <item name="iconTint">#3764B3</item>
+        <item name="iconSize">22dp</item>
+        <item name="cornerRadius">14dp</item>
+    </style>
+</resources>
