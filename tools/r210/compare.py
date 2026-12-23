@@ -67,16 +67,17 @@ def reference(optical, cfg, mask):
 
 
 def check(runtime, path, limit, temp, java):
-    z = np.load(path)
+    with np.load(path) as z:
+        x_all, case_all, y_all, modes = z["x"], z["case"], z["y"], z["mode"]
     samples = []
     expected = []
     for mid, mode in enumerate(("column", "hadamard")):
         cfg = runtime.config(mode, "fast")
-        idx = np.flatnonzero(z["mode"] == mode)[:limit]
+        idx = np.flatnonzero(modes == mode)[:limit]
         for start in range(0, len(idx), 128):
             sel = idx[start:start+128]
-            mask = z["y"][sel] > 0
-            group = [z["x"][z["case"] == j] for j in sel]
+            mask = y_all[sel] > 0
+            group = [x_all[case_all == j] for j in sel]
             x = np.concatenate(group)
             case = np.repeat(np.arange(len(sel)), list(map(len, group)))
             combined = runtime.optical(x, case, mode, "fast")
@@ -90,18 +91,10 @@ def check(runtime, path, limit, temp, java):
                     if len(scans) > 1:
                         expected.extend(points[j] for j in np.flatnonzero(case == i))
         print(path.stem, mode, "Python samples:", len(idx), flush=True)
-    data = temp / "inputs.bin"
-    with data.open("wb") as f:
-        f.write(struct.pack(">i", len(samples)))
-        for mid, scans, mask in samples:
-            f.write(struct.pack(">iii", mid, len(scans), mask))
-            f.write(scans.astype(">f4").tobytes())
-    with (temp / "actual.csv").open("wb") as f:
-        subprocess.run([java, "-Xmx256m", "-cp", str(temp), "com.gttcgf.nanoscan.r210.ParityRunner", str(data)],
-                       cwd=ROOT, stdout=f, check=True)
-    actual = np.loadtxt(temp / "actual.csv", delimiter=",", ndmin=2)
+    actual = run_java(samples, temp, java)
     expected = np.asarray(expected)
-    assert actual.shape == expected.shape and np.isfinite(actual).all()
+    if actual.shape != expected.shape or not np.isfinite(expected).all():
+        raise ValueError("Unexpected reference shape or values")
     diff = np.abs(actual - expected)
     stats = dict(reports=len(diff), samples=len(samples), over72=int((expected[:, 5] > 72).sum()),
                  decisions_different=int((diff[:, :4] != 0).any(1).sum()),
@@ -113,11 +106,63 @@ def check(runtime, path, limit, temp, java):
     return stats
 
 
+def run_java(samples, temp, java):
+    data = temp / "inputs.bin"
+    with data.open("wb") as f:
+        f.write(struct.pack(">i", len(samples)))
+        for mid, scans, mask in samples:
+            f.write(struct.pack(">iii", mid, len(scans), mask))
+            f.write(scans.astype(">f4").tobytes())
+    with (temp / "actual.csv").open("wb") as f:
+        subprocess.run([java, "-Xmx256m", "-cp", str(temp), "com.gttcgf.nanoscan.r210.ParityRunner", str(data)],
+                       cwd=ROOT, stdout=f, check=True)
+    actual = np.loadtxt(temp / "actual.csv", delimiter=",", ndmin=2)
+    count = sum(1 + (len(scans) if len(scans) > 1 else 0) for _, scans, _ in samples)
+    if actual.shape != (count, 34) or not np.isfinite(actual).all():
+        raise ValueError("Incomplete or non-finite Java predictions")
+    return actual
+
+
+def pair_study(path, temp, java):
+    """Score the Android core on the same historical cases, first scan vs first two scans."""
+    from nir.statistics import intervals
+
+    with np.load(path) as z:
+        x, case, modes = z["x"], z["case"], z["mode"]
+        y, families = z["y"], z["family"]
+    for mid, mode in enumerate(("column", "hadamard")):
+        sel = np.flatnonzero((modes == mode) & (np.bincount(case, minlength=len(modes)) >= 2))
+        # Fixed acquisition order. No composition or true class mask goes to the model.
+        samples = [(mid, x[case == j][:2], 0) for j in sel]
+        raw = run_java(samples, temp, java).reshape(len(sel), 3, 34)
+        truth = y[sel]
+        known = np.array([bitset(row > 0) for row in truth])
+        if np.any(truth[:, 9:] != 0):
+            raise ValueError("Pair study requires in-vocabulary test cases")
+        stats = {"n": len(sel), "families": len(np.unique(families[sel]))}
+        hits = []
+        # Each pair produces the fused report followed by the two independent point reports.
+        for label, r in (("single", raw[:, 1]), ("pair", raw[:, 0])):
+            accepted = (r[:, 2] == 0) & (r[:, 3] == 1)
+            exact = accepted & (r[:, 1] == known)
+            err = np.abs(r[:, 16:25] - truth[:, :9]).max(axis=1)
+            hit = exact[:, None] & (err[:, None] <= np.array([1, 2, 3, 5]) + 1e-5)
+            stats[label] = dict(review=int((~accepted).sum()), exact=int(exact.sum()),
+                                pass_counts=hit.sum(0).tolist(), pass_pct=(hit.mean(0) * 100).tolist())
+            hits.append(hit.astype(float))
+        change = hits[1] - hits[0]
+        stats["delta_pp_estimate_lo95_hi95"] = intervals(change * 100, families[sel]).T.tolist()
+        stats["gained5"] = int((change[:, -1] == 1).sum())
+        stats["lost5"] = int((change[:, -1] == -1).sum())
+        print("pairs", mode, json.dumps(stats), flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--research", type=Path, required=True)
     ap.add_argument("--limit", type=int, help="maximum sample groups per mode")
     ap.add_argument("--raw", action="store_true", help="also verify all accepted CSVs in work/r210/source")
+    ap.add_argument("--pairs", action="store_true", help="also score first vs first two scans on the full test partition")
     ap.add_argument("--sets", nargs="+", default=["test", "novel"], choices=["test", "cal", "novel"])
     args = ap.parse_args()
     root = args.research.resolve()
@@ -134,6 +179,8 @@ def main():
                         *map(str, package.glob("*.java")), str(ROOT / "tools/r210/ParityRunner.java")], check=True)
         if args.raw:
             check_raw(runtime, root, temp, str(jdk / "java"))
+        if args.pairs:
+            pair_study(root / "work/r210/test.npz", temp, str(jdk / "java"))
         for name in args.sets:
             stats = check(runtime, root / "work/r210" / (name + ".npz"), args.limit, temp, str(jdk / "java"))
             if stats["decisions_different"] or stats["max_confidence"] > 0.001 or stats["max_amount_pp"] > .01:
