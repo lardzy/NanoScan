@@ -155,7 +155,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     private RecyclerView rv_function_list;
     private FunctionListAdapter functionListAdapter;
     private List<FunctionItem> functionList = new ArrayList<>();
-    private Animation fadeIn, fadeOut, outsideFadeout, checkFlagFadeout;
+    private Animation fadeIn, outsideFadeout, checkFlagFadeout;
     private ImageView iv_battery, iv_device;
     private CircularProgressBar pb_scanning;
     private int progressOfProgressbarOutside = 0;
@@ -393,7 +393,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         ib_predict_result_save.setVisibility(View.INVISIBLE);
 
         fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in);
-        fadeOut = AnimationUtils.loadAnimation(this, R.anim.fade_out);
         outsideFadeout = AnimationUtils.loadAnimation(this, R.anim.fade_out);
         checkFlagFadeout = AnimationUtils.loadAnimation(this, R.anim.fade_out);
         start_scan_button.setEnabled(false);
@@ -588,28 +587,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
             }
         });
-        fadeOut.setAnimationListener(new Animation.AnimationListener() {
-            @Override
-            public void onAnimationStart(Animation animation) {
-
-            }
-
-            @Override
-            public void onAnimationEnd(Animation animation) {
-
-                pb_load_calibration.setVisibility(View.GONE);
-                pb_load_calibration_inside.setVisibility(View.GONE);
-                iv_device.setVisibility(View.GONE);
-                tv_load_calibration.setVisibility(View.GONE);
-                tv_load_calibration_value.setVisibility(View.GONE);
-
-            }
-
-            @Override
-            public void onAnimationRepeat(Animation animation) {
-
-            }
-        });
         checkFlagFadeout.setAnimationListener(new Animation.AnimationListener() {
             @Override
             public void onAnimationStart(Animation animation) {
@@ -651,7 +628,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     private void updateScreeningControls() {
         if (!screening.deviceSample()) appendNext = false;
-        binding.screeningControls.setVisibility(functionList.get(0).isSelected() ? View.VISIBLE : View.GONE);
+        boolean ready = binding.llLoadCalibration.getVisibility() == View.GONE;
+        binding.screeningControls.setVisibility(ready && functionList.get(0).isSelected() ? View.VISIBLE : View.GONE);
         binding.screeningRoute.setText(localPrediction ? R.string.screening_offline : R.string.screening_online);
         binding.screeningState.setText(screening.busy() ? "正在处理…"
                 : !localPrediction ? "将上传单条光谱"
@@ -2562,27 +2540,19 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     }
 
     private void showLoadAnimation(boolean enable) {
+        // Change the whole area at once. Individual fade-outs used to leave
+        // progress text drawn over the controls after the handshake finished.
+        binding.llLoadCalibration.setVisibility(enable ? View.VISIBLE : View.GONE);
+        updateScreeningControls();
         if (enable) {
+            binding.connectingSpinner.setVisibility(View.GONE);
+            tv_load_calibration_value.setVisibility(View.VISIBLE);
             iv_device.setVisibility(View.VISIBLE);
-            iv_device.setAnimation(fadeIn);
-            iv_device.startAnimation(fadeIn);
-
             pb_load_calibration.setVisibility(View.VISIBLE);
             pb_load_calibration_inside.setVisibility(View.VISIBLE);
-
-            pb_load_calibration.setAnimation(fadeIn);
-            pb_load_calibration_inside.setAnimation(fadeIn);
-
-            pb_load_calibration.startAnimation(fadeIn);
-            pb_load_calibration_inside.startAnimation(fadeIn);
-
-            tv_load_calibration.setAnimation(fadeIn);
-            tv_load_calibration.startAnimation(fadeIn);
+            binding.llLoadCalibration.startAnimation(fadeIn);
         } else {
-            iv_device.startAnimation(fadeOut);
-            pb_load_calibration_inside.startAnimation(fadeOut);
-            tv_load_calibration.startAnimation(fadeOut);
-            tv_load_calibration_value.startAnimation(fadeOut);
+            binding.llLoadCalibration.clearAnimation();
         }
     }
 

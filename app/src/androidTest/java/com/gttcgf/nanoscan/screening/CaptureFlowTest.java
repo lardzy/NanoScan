@@ -3,6 +3,7 @@ package com.gttcgf.nanoscan.screening;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.view.View;
 import android.widget.TextView;
@@ -29,6 +30,9 @@ import com.gttcgf.nanoscan.sdk.ScanSdkRepository;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -148,18 +152,7 @@ public final class CaptureFlowTest {
         Intent launch = new Intent(context, ScanViewActivity.class).putExtra("deviceItem",
                 new DeviceItem("test", 0, "R210 test", "NIR-R210", "00:00:00:00:00:01", ""));
         try (ActivityScenario<ScanViewActivity> scenario = ActivityScenario.launch(launch)) {
-            scenario.onActivity(host -> {
-                // The connection handshake normally supplies this field and reveals the scan controls.
-                try {
-                    Field model = ScanViewActivity.class.getDeclaredField("model_name");
-                    model.setAccessible(true);
-                    model.set(host, "NIR-R210");
-                } catch (ReflectiveOperationException e) {
-                    throw new AssertionError(e);
-                }
-                host.findViewById(R.id.ll_load_calibration).setVisibility(View.GONE);
-                host.findViewById(R.id.start_scan_button).setEnabled(true);
-            });
+            connect(scenario, fake);
             scan(scenario, 1);
             reportView(scenario, "52.7%", false);
             reportView(scenario, "追加测点", true);
@@ -173,6 +166,72 @@ public final class CaptureFlowTest {
             assertEquals(interrupt ? 3 : 2, fake.count);
         } finally {
             runner.useDefaultInterceptingActivityFactory();
+        }
+    }
+
+    private void connect(ActivityScenario<ScanViewActivity> scenario, Transport fake) throws Exception {
+        scenario.onActivity(host -> {
+            ((TextView) host.findViewById(R.id.tv_load_calibration)).setText(R.string.connected_to_the_device);
+            assertFalse(host.findViewById(R.id.screening_controls).isShown());
+        });
+        runner.waitForIdleSync();
+        screenshot("connecting");
+        scenario.onActivity(host -> {
+            try {
+                // Simulate entering calibration without starting the BLE handshake.
+                java.lang.reflect.Method sync = ScanViewActivity.class.getDeclaredMethod("showLoadAnimation", boolean.class);
+                sync.setAccessible(true);
+                sync.invoke(host, true);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            ((TextView) host.findViewById(R.id.tv_load_calibration)).setText(R.string.calibration_coefficient_and_matrix_read_from_local);
+        });
+        runner.waitForIdleSync();
+        screenshot("calibration");
+        scenario.onActivity(host -> {
+            TextView text = host.findViewById(R.id.tv_load_calibration);
+            assertTrue(text.isShown());
+            assertFalse(host.findViewById(R.id.screening_controls).isShown());
+            Rect message = new Rect(), modes = new Rect();
+            assertTrue(text.getGlobalVisibleRect(message));
+            assertTrue(host.findViewById(R.id.rv_function_list).getGlobalVisibleRect(modes));
+            assertTrue(message.bottom <= modes.top);
+            assertTrue(message.height() >= text.getLayout().getHeight());
+            try {
+                Field model = ScanViewActivity.class.getDeclaredField("model_name");
+                model.setAccessible(true);
+                model.set(host, "NIR-R210");
+                Field handshake = ScanViewActivity.class.getDeclaredField("completeDeviceConnection");
+                handshake.setAccessible(true);
+                handshake.setBoolean(host, true);
+            } catch (ReflectiveOperationException e) {
+                throw new AssertionError(e);
+            }
+            fake.getDeviceStatus();
+        });
+        runner.waitForIdleSync();
+        scenario.onActivity(host -> {
+            DialogFragment ready = (DialogFragment) host.getSupportFragmentManager().findFragmentByTag("showDialog called.");
+            assertNotNull(ready);
+            ready.dismissNow();
+            assertFalse(host.findViewById(R.id.ll_load_calibration).isShown());
+            assertTrue(host.findViewById(R.id.screening_controls).isShown());
+            assertTrue(host.findViewById(R.id.start_scan_button).isEnabled());
+        });
+        runner.waitForIdleSync();
+        screenshot("ready");
+    }
+
+    private void screenshot(String state) throws IOException {
+        if (!"true".equals(InstrumentationRegistry.getArguments().getString("captureLayout"))) return;
+        // Let the window transition finish before taking the optional visual evidence.
+        android.os.SystemClock.sleep(700);
+        Bitmap screen = runner.getUiAutomation().takeScreenshot();
+        try (FileOutputStream out = new FileOutputStream(new File(context.getCacheDir(), state + ".png"))) {
+            assertTrue(screen.compress(Bitmap.CompressFormat.PNG, 100, out));
+        } finally {
+            screen.recycle();
         }
     }
 
