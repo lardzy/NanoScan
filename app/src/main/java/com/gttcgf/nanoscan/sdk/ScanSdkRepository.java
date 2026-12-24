@@ -21,7 +21,9 @@ public class ScanSdkRepository {
 
     public void bindService(Context context, ServiceConnection serviceConnection) {
         Intent intent = new Intent(context, ISCNIRScanSDK.class);
-        context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE);
+        if (!context.bindService(intent, serviceConnection, Context.BIND_AUTO_CREATE)) {
+            serviceConnection.onNullBinding(intent.getComponent());
+        }
     }
 
     public void unbindService(Context context, ServiceConnection serviceConnection) {

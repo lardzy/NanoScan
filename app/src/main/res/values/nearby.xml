@@ -3,6 +3,9 @@
     <string name="nearby_again">重新搜索</string>
     <string name="nearby_edit">点按查看详情，长按可修改名称或移除仪器</string>
     <string name="nearby_bt">请打开蓝牙</string>
+    <string name="nearby_unavailable">蓝牙暂不可用</string>
+    <string name="nearby_restore">请确认手机蓝牙已开启，返回仪器页后重新连接。</string>
+    <string name="nearby_interrupted">搜索未能完成。请确认蓝牙已打开，稍后重新连接仪器。</string>
     <string name="nearby_settings">打开蓝牙设置</string>
     <string name="nearby_request">允许查找附近的仪器</string>
     <string name="nearby_permission">请在应用权限中允许访问「附近的设备」，以便通过蓝牙搜索和连接光谱仪。</string>

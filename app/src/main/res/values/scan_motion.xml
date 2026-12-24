@@ -10,6 +10,7 @@
     <string name="scan_title">光谱采集</string>
     <string name="scan_connecting">正在连接仪器</string>
     <string name="scan_looking">请将 %1$s 放在手机附近</string>
+    <string name="scan_not_connected">仪器未连接</string>
     <string name="scan_sync">同步仪器数据</string>
     <string name="scan_warming">正在预热光源</string>
     <string name="scan_ready">仪器已就绪</string>

@@ -149,6 +149,62 @@ public final class CaptureFlowTest {
         verifyPair(false, false);
     }
 
+    @Test public void interruptedServiceShowsOnlyOneErrorAndWaitsForAcknowledgement() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger bindings = new java.util.concurrent.atomic.AtomicInteger();
+        ScanSdkRepository interrupted = new ScanSdkRepository(context) {
+            @Override public void bindService(Context context, ServiceConnection connection) {
+                bindings.incrementAndGet();
+                connection.onNullBinding(null);
+                connection.onServiceDisconnected(null);
+            }
+            @Override public void unbindService(Context context, ServiceConnection connection) {}
+        };
+        interceptTransport(interrupted);
+        try (ActivityScenario<ScanViewActivity> page = ActivityScenario.launch(scanIntent())) {
+            page.recreate();
+            runner.waitForIdleSync();
+            page.onActivity(host -> {
+                int errors = 0;
+                for (Fragment fragment : host.getSupportFragmentManager().getFragments()) {
+                    if (fragment instanceof GeneralMessageDialogFragment) {
+                        assertTrue(((DialogFragment) fragment).requireDialog().isShowing());
+                        errors++;
+                    }
+                }
+                assertEquals(1, errors);
+                assertEquals(1, bindings.get());
+                assertFalse(host.findViewById(R.id.start_scan_button).isEnabled());
+                assertEquals(host.getString(R.string.dialog_no_connection),
+                        ((TextView) host.findViewById(R.id.transfer_title)).getText().toString());
+                assertFalse(host.findViewById(R.id.transfer_track).isShown());
+            });
+            screenshot("service-interrupted");
+            page.onActivity(host -> {
+                DialogFragment error = (DialogFragment) host.getSupportFragmentManager()
+                        .findFragmentByTag("scan.connection.error");
+                assertTrue(error.requireView().findViewById(R.id.btn_accept).performClick());
+                assertTrue(host.isFinishing());
+            });
+        } finally {
+            runner.useDefaultInterceptingActivityFactory();
+        }
+    }
+
+    private void interceptTransport(ScanSdkRepository transport) {
+        runner.interceptActivityUsing(new SingleActivityFactory<ScanViewActivity>(ScanViewActivity.class) {
+            @Override protected ScanViewActivity create(Intent launch) {
+                return new ScanViewActivity() {
+                    @Override protected ScanSdkRepository createScanSdkRepository() { return transport; }
+                };
+            }
+        });
+    }
+
+    private Intent scanIntent() {
+        return new Intent(context, ScanViewActivity.class).putExtra("deviceItem",
+                new DeviceItem("test", 0, "NIR-R210", "NIR-R210", "00:00:00:00:00:01", ""));
+    }
+
     @Test public void lateStatusCannotAddAnUnverifiedPointAndRetryWorks() throws Exception {
         verifyPair(true, false);
     }
@@ -167,16 +223,8 @@ public final class CaptureFlowTest {
         }
         data[2] = data[1]; // Retry the second measurement after the lost status.
         Transport fake = new Transport(context, data);
-        runner.interceptActivityUsing(new SingleActivityFactory<ScanViewActivity>(ScanViewActivity.class) {
-            @Override protected ScanViewActivity create(Intent launch) {
-                return new ScanViewActivity() {
-                    @Override protected ScanSdkRepository createScanSdkRepository() { return fake; }
-                };
-            }
-        });
-        Intent launch = new Intent(context, ScanViewActivity.class).putExtra("deviceItem",
-                new DeviceItem("test", 0, "NIR-R210", "NIR-R210", "00:00:00:00:00:01", ""));
-        try (ActivityScenario<ScanViewActivity> scenario = ActivityScenario.launch(launch)) {
+        interceptTransport(fake);
+        try (ActivityScenario<ScanViewActivity> scenario = ActivityScenario.launch(scanIntent())) {
             connect(scenario, fake);
             if (controls) {
                 verifyControls(scenario, fake);

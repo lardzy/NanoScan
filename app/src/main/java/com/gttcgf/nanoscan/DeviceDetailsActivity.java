@@ -180,8 +180,11 @@ public class DeviceDetailsActivity extends AppCompatActivity {
             binding.tvDeviceName.setText(state.getDeviceItem().getDeviceName());
             binding.lightUsageDuration.setText(state.getTotalLampTime());
             binding.spectralReferenceUpdateDateValue.setText(state.getReferenceUpdateDate());
-            binding.batteryLevel.setText(state.getBattery() > 0 ? state.getBattery() + "%" : "—");
-            binding.batteryImage.setImageResource(DeviceUiUtils.getBatteryIconRes(state.getBattery()));
+            int battery = state.getBattery();
+            binding.batteryLevel.setText(battery >= 0 ? battery + "%" : "—");
+            binding.batteryImage.setImageResource(DeviceUiUtils.getBatteryIconRes(Math.max(0, battery)));
+            binding.batteryImage.setImageTintList(getColorStateList(battery < 0 ? R.color.subtle_ink
+                    : battery < 20 ? R.color.critical : R.color.positive));
             if (binding.notPreheatToggle.isChecked() != state.isWarmUp()) {
                 binding.notPreheatToggle.setChecked(state.isWarmUp());
             }

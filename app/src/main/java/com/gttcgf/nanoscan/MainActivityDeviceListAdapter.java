@@ -35,8 +35,13 @@ public class MainActivityDeviceListAdapter extends RecyclerView.Adapter<MainActi
     @Override
     public void onBindViewHolder(@NonNull MainActivityDeviceViewHolder holder, int position) {
         DeviceItem currentItem = deviceItemList.get(position);
-        holder.card_main_device_type.setText(currentItem.getDeviceType());
-        holder.tv_main_nano_name.setText(currentItem.getDeviceName());
+        String name = currentItem.getDeviceName();
+        String type = currentItem.getDeviceType();
+        if (name == null || name.trim().isEmpty()) name = type;
+        holder.tv_main_nano_name.setText(name);
+        holder.card_main_device_type.setText(type);
+        holder.card_main_device_type.setVisibility(type == null || type.trim().isEmpty()
+                || type.equalsIgnoreCase(name) ? View.GONE : View.VISIBLE);
         holder.tv_main_nano_mac.setText(currentItem.getDeviceMac());
 
         holder.itemView.setClipToOutline(true);

@@ -174,8 +174,10 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     // endregion
     private DeviceItem deviceItem;
     private ISCNIRScanSDK mNanoBLEService;
-    private BluetoothAdapter mBluetoothAdapter;
     private BluetoothLeScanner mBluetoothLeScanner;
+    private ScanCallback discovery;
+    private static final String CONNECTION_ERROR = "scan.connection.error";
+    private boolean connectionEnded;
     // 当前选择的设备的MAC地址
     private String preferredDevice;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
@@ -191,9 +193,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     // 检查是否已接收到光谱校准系数
     private Boolean downloadSpecFlag = false;
     // endregion
-    // 设备是否已经连接上
-    private boolean connected;
-    private boolean isConnectionTimeout = true;  // todo:重要标志位，用于判断设备连接是否中途出现卡顿
+    private boolean isConnectionTimeout = true;
     private final long CONNECTION_TIMEOUT = 12000L;
     private boolean isDeviceScanning = false;  // 设备是否正在扫描
     // region 设备配置文件
@@ -354,7 +354,18 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         observeScanViewModel();
         screening.observeStatus(this, this::updateScreeningControls);
 
-        scanSdkRepository.bindService(this, serviceConnection);
+        // A restored error must wait for acknowledgement, even after rotation.
+        connectionEnded = getSupportFragmentManager().findFragmentByTag(CONNECTION_ERROR) != null;
+        if (connectionEnded) {
+            stage.failed();
+            return;
+        }
+        try {
+            scanSdkRepository.bindService(this, serviceConnection);
+        } catch (SecurityException unavailable) {
+            bluetoothUnavailable();
+        }
+        if (connectionEnded) return;
         Log.d(TAG, "扫描页-ISCNIRScanSDK服务已绑定!");
         registerSdkReceivers();
     }
@@ -464,7 +475,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     getString(R.string.device_information_cannot_be_obtained_dialog_title),
                     getString(R.string.device_information_cannot_be_obtained)
                     , true, "获取到传入的设备对象deviceItem为NULL");
-            finish();
             return;
         }
         // 读取本地参比数据
@@ -871,89 +881,89 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         }, delayTime);
     }
 
-    // 开始优先扫描用户选择的蓝牙设备
+    // First match the advertised name and selected address, then allow a missing name.
+    // Both passes must use the selected address. Late callbacks cannot reopen a failed connection.
     @SuppressLint("MissingPermission")
-    private void scanPreferredLeDevice(final boolean enable) {
-        Log.d(TAG, "扫描页-scanPreferredLeDevice called，开始优先扫描用户选择的蓝牙设备！enable:" + enable);
-        if (enable) {
-            mHandler.postDelayed(() -> {
-                if (mBluetoothLeScanner == null || connected) return;
-                Log.e(TAG, "扫描页-mHandler.postDelayed，超时， mBluetoothLeScanner.stopScan被调用以停止扫描！（mPreferredLeScanCallback）");
-                mBluetoothLeScanner.stopScan(mPreferredLeScanCallback);
-                if (!connected) {
-                    // 如果6秒后还没有连接上，则扫描任何名称中包含 "NIR" 的蓝牙设备
-                    Log.e(TAG, "扫描页-mHandler.postDelayed，超时且connected为" + false + "。准备调用scanLeDevice直接扫描MAC地址相同的设备！");
-                    scanLeDevice(true);
-                }
-            }, ISCNIRScanSDK.SCAN_PERIOD);
-            if (mBluetoothLeScanner == null) {
-                // 提示用户打开蓝牙
-                Log.e(TAG, "扫描页-mBluetoothLeScanner为null，用户蓝牙未启动!");
-                notConnectedDialog();
-            } else {
-                // 开始扫描并传入回调接口实现类
-                Log.d(TAG, "扫描页-mBluetoothLeScanner.startScan(mPreferredLeScanCallback)调用，开始扫描用户指定的设备！");
-                mBluetoothLeScanner.startScan(mPreferredLeScanCallback);
-            }
-        } else {
-            // 停止扫描
-            Log.d(TAG, "扫描页-scanPreferredLeDevice called，停止扫描！enable:" + false);
-            mBluetoothLeScanner.stopScan(mPreferredLeScanCallback);
-        }
-    }
-
-    @SuppressLint("MissingPermission")
-    // 开始扫描所有前缀符合的蓝牙设备
-    private void scanLeDevice(final boolean enable) {
-        Log.d(TAG, "扫描页-scanLeDevice called，开始扫描用户指定的设备！");
-        if (enable) {
-            mHandler.postDelayed(() -> {
-                if (mBluetoothLeScanner != null) {
-                    Log.e(TAG, "扫描页-scanLeDevice的mHandler.postDelayed超时， mBluetoothLeScanner.stopScan被调用以停止扫描！（mLeScanCallback）");
-                    mBluetoothLeScanner.stopScan(mLeScanCallback);
-                    if (!connected) {
-                        Log.e(TAG, "扫描页-mHandler.postDelayed，超时且connected为" + false + "。准备调用notConnectedDialog()退出！");
-                        notConnectedDialog();
+    private void startDiscovery(boolean requireName) {
+        ScanCallback current = new ScanCallback() {
+            @Override public void onScanResult(int type, ScanResult result) {
+                if (this != discovery || connectionEnded || isFinishing() || isDestroyed()) return;
+                BluetoothDevice device = result.getDevice();
+                if (device == null || !preferredDevice.equalsIgnoreCase(device.getAddress())) return;
+                try {
+                    if (requireName) {
+                        String name = device.getName();
+                        if (name == null || !name.contains(DEVICE_NAME)) return;
                     }
+                    stopDiscovery();
+                    if (mNanoBLEService == null || !mNanoBLEService.connect(device.getAddress())) {
+                        notConnectedDialog();
+                        return;
+                    }
+                    tv_load_calibration.setText(R.string.scan_handshake);
+                    checkDeviceConnections();
+                } catch (SecurityException | IllegalStateException e) {
+                    bluetoothUnavailable();
                 }
-            }, ISCNIRScanSDK.SCAN_PERIOD);
-            // 开始扫描
-            if (mBluetoothLeScanner == null) {
-                Log.e(TAG, "扫描页-mBluetoothLeScanner为null，用户蓝牙未启动!");
-                notConnectedDialog();
-            } else {
-                Log.d(TAG, "扫描页-mBluetoothLeScanner.startScan(mLeScanCallback)调用，开始扫所有mac相同的设备！");
-                mBluetoothLeScanner.startScan(mLeScanCallback);
             }
-        } else {
-            Log.d(TAG, "扫描页-scanLeDevice called，停止扫描！enable:" + false);
-            mBluetoothLeScanner.stopScan(mLeScanCallback);
+
+            @Override public void onScanFailed(int errorCode) {
+                if (this == discovery) connectionError(R.string.nearby_failed, R.string.nearby_interrupted);
+            }
+        };
+        discovery = current;
+        try {
+            mBluetoothLeScanner.startScan(current);
+        } catch (SecurityException | IllegalStateException e) {
+            bluetoothUnavailable();
+            return;
         }
+        mHandler.postDelayed(() -> {
+            if (current != discovery || connectionEnded || isFinishing() || isDestroyed()) return;
+            stopDiscovery();
+            if (requireName) startDiscovery(false);
+            else notConnectedDialog();
+        }, ISCNIRScanSDK.SCAN_PERIOD);
     }
 
     @SuppressLint("MissingPermission")
     private void stopDiscovery() {
-        if (mBluetoothLeScanner == null || connected) return;
+        ScanCallback previous = discovery;
+        discovery = null;
+        if (mBluetoothLeScanner == null || previous == null) return;
         try {
-            mBluetoothLeScanner.stopScan(mPreferredLeScanCallback);
-            mBluetoothLeScanner.stopScan(mLeScanCallback);
+            mBluetoothLeScanner.stopScan(previous);
         } catch (SecurityException | IllegalStateException e) {
             Log.i(TAG, "蓝牙已关闭或权限已撤回", e);
         }
     }
 
     private void notConnectedDialog() {
-        Log.e(TAG, "扫描页-notConnectedDialog called，设备连接失败，弹窗提示用户!");
-        scanViewModel.setConnectionStage(ConnectionStage.FAILED);
-        DeviceNotConnectedDialogFragment dialogFragment = DeviceNotConnectedDialogFragment.newInstance();
-        // 确保此时用户没有退出当前Activity
-        if (!isFinishing() && !isDestroyed() && !isStopped) {
-            dialogFragment.show(getSupportFragmentManager(), "连接超时");
-        } else {
-            // 如果弹窗时软件不在前台，则直接finish.
-            finish();
-        }
+        endConnection(DeviceNotConnectedDialogFragment.newInstance());
+    }
 
+    private void bluetoothUnavailable() {
+        if (!NearbyAccess.available(this)) connectionError(R.string.nearby_request, NearbyAccess.explanation());
+        else connectionError(R.string.nearby_unavailable, R.string.nearby_restore);
+    }
+
+    private void connectionError(int title, int message) {
+        GeneralMessageDialogFragment problem = GeneralMessageDialogFragment.newInstance(
+                GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR, getString(title), getString(message));
+        problem.setDialogFinishActivity(true);
+        endConnection(problem);
+    }
+
+    private void endConnection(androidx.fragment.app.DialogFragment problem) {
+        if (connectionEnded || isFinishing() || isDestroyed()) return;
+        connectionEnded = true;
+        stage.failed();
+        stopDiscovery();
+        isConnectionTimeout = false;
+        scanSdkRepository.getBroadcastRegistry().unregisterAll();
+        scanViewModel.setConnectionStage(ConnectionStage.FAILED);
+        if (isStopped || getSupportFragmentManager().isStateSaved()) finish();
+        else problem.show(getSupportFragmentManager(), CONNECTION_ERROR);
     }
 
     // 启用或停用界面组件
@@ -1177,7 +1187,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     // 改变灯状态
     private void changeLampState() {
-        if (warmUp) {
+        if (warmUp && mNanoBLEService != null) {
             ISCNIRScanSDK.ControlLamp(ISCNIRScanSDK.LampState.AUTO);
             warmUp = false;
         }
@@ -2549,133 +2559,68 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         updateScreeningControls();
     }
 
-    ServiceConnection serviceConnection = new ServiceConnection() {
-        @Override
-        public void onServiceConnected(ComponentName componentName, IBinder iBinder) {
-            Log.d(TAG, "扫描页-onServiceConnected called,服务已连接！");
+    private final ServiceConnection serviceConnection = new ServiceConnection() {
+        @Override public void onServiceConnected(ComponentName name, IBinder binder) {
+            if (connectionEnded || isFinishing() || isDestroyed()) return;
             scanViewModel.setConnectionStage(ConnectionStage.CONNECTING);
-            // 获得ISCNIRScanSDK服务对象
-            mNanoBLEService = ((ISCNIRScanSDK.LocalBinder) iBinder).getService();
-            //初始化 bluetooth, 如果 BLE 不可用, 则 finish
-            if (!mNanoBLEService.initialize()) {
-                Log.e(TAG, "扫描页-BLE 不可用，Activity结束！");
-                finish();
-            }
-            // 蓝牙管理
-            BluetoothManager bluetoothManager =
-                    (BluetoothManager) getSystemService(Context.BLUETOOTH_SERVICE);
-            // 蓝牙适配器
-            mBluetoothAdapter = bluetoothManager.getAdapter();
-            // 蓝牙Scanner
-            mBluetoothLeScanner = mBluetoothAdapter.getBluetoothLeScanner();
-            if (mBluetoothLeScanner == null) {
-                Log.e(TAG, "扫描页-BluetoothLeScanner 不可用，活动结束！");
-                finish();
-                Toast.makeText(ScanViewActivity.this, "请确保蓝牙已经打开！", Toast.LENGTH_SHORT).show();
+            if (!NearbyAccess.available(ScanViewActivity.this) || !(binder instanceof ISCNIRScanSDK.LocalBinder)) {
+                bluetoothUnavailable();
                 return;
             }
-            // 如果存储的设备MAC不为空
-            String deviceMac = getStringPref(ScanViewActivity.this, ISCNIRScanSDK.SharedPreferencesKeys.preferredDevice, null);
-            if (deviceMac != null) {
-                // 将成员变量preferredDevice进行赋值。
-                preferredDevice = deviceMac;
-                Log.d(TAG, "扫描页-获取到存储的设备MAC！mac:" + deviceMac);
-                // 开始扫描附加是否有选择的
-                scanPreferredLeDevice(true);
-            } else {  // 如果存储的设备MAC为空
-                Log.e(TAG, "扫描页-存储的设备MAC为空!");
-                scanLeDevice(true);
+            try {
+                BluetoothManager manager = getSystemService(BluetoothManager.class);
+                BluetoothAdapter adapter = manager == null ? null : manager.getAdapter();
+                if (adapter == null || !adapter.isEnabled()) {
+                    bluetoothUnavailable();
+                    return;
+                }
+                mNanoBLEService = ((ISCNIRScanSDK.LocalBinder) binder).getService();
+                if (mNanoBLEService == null || !mNanoBLEService.initialize()) {
+                    bluetoothUnavailable();
+                    return;
+                }
+                mBluetoothLeScanner = adapter.getBluetoothLeScanner();
+                if (mBluetoothLeScanner == null) {
+                    bluetoothUnavailable();
+                    return;
+                }
+                preferredDevice = deviceItem.getDeviceMac();
+                if (preferredDevice == null || preferredDevice.isEmpty()) {
+                    connectionError(R.string.device_information_cannot_be_obtained_dialog_title,
+                            R.string.device_information_cannot_be_obtained);
+                    return;
+                }
+                startDiscovery(true);
+            } catch (SecurityException | IllegalStateException e) {
+                bluetoothUnavailable();
             }
         }
 
-        @Override
-        public void onServiceDisconnected(ComponentName componentName) {
-            // 当服务断连
+        @Override public void onNullBinding(ComponentName name) { bluetoothUnavailable(); }
+
+        @Override public void onBindingDied(ComponentName name) { onServiceDisconnected(name); }
+
+        @Override public void onServiceDisconnected(ComponentName name) {
             mNanoBLEService = null;
-            scanViewModel.setConnectionStage(ConnectionStage.DISCONNECTED);
-        }
-    };
-
-
-    @SuppressLint("MissingPermission")
-    private final ScanCallback mPreferredLeScanCallback = new ScanCallback() {
-        @Override
-        public void onScanResult(int callbackType, ScanResult result) {
-            super.onScanResult(callbackType, result);
-            if (connected || isFinishing() || isDestroyed()) return;
-            Log.d(TAG, "扫描页-mPreferredLeScanCallback的onScanResult被调用! result:" + result.toString());
-            BluetoothDevice device = result.getDevice();
-            String name = device.getName();
-            String preferredNano = getStringPref(ScanViewActivity.this, ISCNIRScanSDK.SharedPreferencesKeys.preferredDevice, null);
-            if (preferredNano != null && name != null) {
-                // 设备名称包含设备前缀(DEVICE_NAME)，且设备MAC地址等于选中设备的MAC地址
-                if (name.contains(DEVICE_NAME) && device.getAddress().equals(preferredNano)) {
-                    // 连接当前的设备
-
-                    boolean connect = mNanoBLEService.connect(device.getAddress());
-                    Log.d(TAG, "扫描页-mPreferredLeScanCallback的onScanResult 成功获取preferredNano和name"
-                            + preferredNano + "，name:" + name + "。已连接设备！connected =" + connect);
-                    if (!connected) {
-                        checkDeviceConnections();
-                    }
-                    connected = true;
-                    scanPreferredLeDevice(false);
-                    tv_load_calibration.setText(R.string.scan_handshake);
-                }
+            if (!stage.isConnected()) {
+                connectionError(R.string.connection_interruption_dialog_title,
+                        R.string.connection_interruption_dialog_content);
             } else {
-                Log.e(TAG, "扫描页面-mPreferredLeScanCallback的onScanResult中，" +
-                        "preferredNano或name为null! preferredNano:" + preferredNano + "，name:" + name);
-            }
-        }
-    };
-
-
-    @SuppressLint("MissingPermission")
-    private final ScanCallback mLeScanCallback = new ScanCallback() {
-        @Override
-        public void onScanResult(int callbackType, ScanResult result) {
-            super.onScanResult(callbackType, result);
-            if (connected || isFinishing() || isDestroyed()) return;
-            Log.d(TAG, "扫描页-mLeScanCallback的onScanResult被调用! result:" + result.toString());
-            BluetoothDevice device = result.getDevice();
-            String preferredNano = getStringPref(ScanViewActivity.this, ISCNIRScanSDK.SharedPreferencesKeys.preferredDevice, null);
-            if (preferredNano != null) {
-                if (preferredNano.equals(device.getAddress())) {
-                    Log.d(TAG, "扫描页-mLeScanCallback的onScanResult ，preferredNano和device.getAddress()一致（mac一致）！"
-                            + preferredNano + "，device.getAddress:" + device.getAddress() + "。正式开始连接设备！");
-                    mNanoBLEService.connect(preferredNano);
-                    if (!connected) {
-                        checkDeviceConnections();
-                    }
-                    connected = true;
-                    scanLeDevice(false);
-                    tv_load_calibration.setText(R.string.scan_handshake);
-                }
+                scanViewModel.setConnectionStage(ConnectionStage.DISCONNECTED);
             }
         }
     };
 
     private void checkDeviceConnections() {
-        mHandler.postDelayed(new Runnable() {
-            @Override
-            public void run() {
-                if (isConnectionTimeout) {
-                    scanViewModel.setConnectionStage(ConnectionStage.FAILED);
-                    Toast.makeText(mContext, "连接意外中断，请重试！", Toast.LENGTH_LONG).show();
-                    // 使用弹窗告知用户连接超时
-                    if (!isFinishing() && !isDestroyed() && !isStopped) {
-                        showDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR, getString(R.string.connection_interruption_dialog_title),
-                                getString(R.string.connection_interruption_dialog_content), true, "Unexpected connection interruption!");
-                    } else {
-                        finish();
-                    }
-                }
-
+        mHandler.postDelayed(() -> {
+            if (isConnectionTimeout && !stage.isConnected()) {
+                connectionError(R.string.connection_interruption_dialog_title,
+                        R.string.connection_interruption_dialog_content);
             }
         }, CONNECTION_TIMEOUT);
     }
 
-    // 弹出抽屉式的弹窗
+    // 非连接错误及操作确认
     private void showDialog(int messageType, String title, String content, boolean isFinishActivity, String tag) {
         GeneralMessageDialogFragment dialogFragment = GeneralMessageDialogFragment.newInstance(
                 messageType,
@@ -2683,7 +2628,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                 content
         );
         dialogFragment.setDialogFinishActivity(isFinishActivity);
-        if (!isDestroyed() && !isFinishing() && !isStopped) {
+        if (!isDestroyed() && !isFinishing() && !isStopped && !getSupportFragmentManager().isStateSaved()) {
             dialogFragment.show(getSupportFragmentManager(), "showDialog called.");
         }
     }

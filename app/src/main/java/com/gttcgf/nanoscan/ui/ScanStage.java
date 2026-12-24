@@ -30,6 +30,18 @@ public final class ScanStage {
 
     public boolean interactive() { return connected && !acquiring; }
 
+    public void failed() {
+        connected = false;
+        ui.optics.setActive(false);
+        ui.transferTitle.setGravity(Gravity.CENTER);
+        ui.transferTitle.setText(R.string.dialog_no_connection);
+        ui.tvLoadCalibrationValue.setVisibility(View.GONE);
+        ui.transferTrack.setVisibility(View.GONE);
+        ui.tvLoadCalibration.setVisibility(View.GONE);
+        ui.startScanButton.setEnabled(false);
+        ui.startScanButton.setText(R.string.scan_not_connected);
+    }
+
     public void syncing(boolean preheat) {
         if (connected) return;
         ui.optics.setScene(OpticalView.Scene.SYNC);
