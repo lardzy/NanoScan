@@ -7,10 +7,8 @@ import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
-import android.text.method.HideReturnsTransformationMethod;
 import android.text.method.PasswordTransformationMethod;
 import android.util.Log;
-import android.view.MotionEvent;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
@@ -29,7 +27,7 @@ import com.gttcgf.nanoscan.data.network.ApiClient;
 import com.gttcgf.nanoscan.data.network.ApiErrorParser;
 import com.gttcgf.nanoscan.data.repository.UserSessionRepository;
 import com.gttcgf.nanoscan.guidingSteps.IntroGuideActivity;
-import com.gttcgf.nanoscan.tools.CustomTextWatcher;
+import com.gttcgf.nanoscan.ui.AccountField;
 import com.gttcgf.nanoscan.tools.InputDataVerificationUtils;
 
 import org.json.JSONArray;
@@ -51,6 +49,7 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
     private static final String TAG = "LoginActivity";
     // todo:登录标志位
     public static boolean userLoggedIn = false;
+    private AccountField phoneField, passwordField;
     private EditText phone_number, password;
     private TextView forgot_password, register, developerSkipLogin;
     private Button login_button;
@@ -103,7 +102,6 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
     }
 
     // 初始化组件
-    @SuppressLint("ClickableViewAccessibility")
     private void initialComponent() {
         Log.d(TAG, "登录界面-initialComponent()开始初始化布局组件。");
         setContentView(R.layout.activity_login);
@@ -114,13 +112,11 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         developerSkipLogin = findViewById(R.id.developer_skip_login);
         login_button = findViewById(R.id.login_button);
 
-        // 设置手机号输入框的输入限制
-        phone_number.addTextChangedListener(new CustomTextWatcher(phone_number,
-                InputDataVerificationUtils::phoneNumberInputVerification, "请输入正确的手机号", 11, () -> password.requestFocus()));
-
-        // 设置密码输入框的输入限制
-        password.addTextChangedListener(new CustomTextWatcher(password,
-                InputDataVerificationUtils::passwordInputVerification, "密码至少包含8个字符，可包含数字、大小写字母和符号", false));
+        phoneField = new AccountField(phone_number, findViewById(R.id.phone_error),
+                InputDataVerificationUtils::phoneNumberInputVerification, R.string.account_phone_error)
+                .advancePhoneTo(password);
+        passwordField = new AccountField(password, findViewById(R.id.password_error),
+                InputDataVerificationUtils::passwordInputVerification, R.string.account_password_error);
 
         // 设置密码输入框的监听事件, 当用户编辑自动输入的密码时，清空本地存储的密码
         password.addTextChangedListener(new TextWatcher() {
@@ -137,39 +133,15 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
                 // 检查用户是否编辑过密码
                 if (!userHasEditedPassword) {
                     // 清空密码
-                    password.getText().clear();
                     userHasEditedPassword = true;
+                    if (editable.length() > 0) editable.clear();
                     clearPassword();
                 }
             }
         });
 
-        // 设置密码输入框的显示状态
-        password.setOnTouchListener((v, event) -> {
-
-            if (event.getAction() == MotionEvent.ACTION_UP) {
-                if (event.getX() >= password.getWidth() - password.getCompoundPaddingRight()) {
-                    // 切换密码的显示状态
-                    if (password.getTransformationMethod() == PasswordTransformationMethod.getInstance()) {
-                        password.setTransformationMethod(HideReturnsTransformationMethod.getInstance());
-                        password.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.baseline_visibility_24, 0);
-                        // 当密码为自动填入时，用户尝试查看密码，清空密码。
-                        if (!userHasEditedPassword) {
-                            password.getText().clear();
-                            userHasEditedPassword = true;
-                            clearPassword();
-                        }
-                    } else {
-                        password.setTransformationMethod(PasswordTransformationMethod.getInstance());
-                        password.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.baseline_visibility_off_24, 0);
-                    }
-                    // 将光标移动到文本末尾
-                    password.setSelection(password.getText().length());
-                    v.performClick(); // 添加这行代码
-                    return true;
-                }
-            }
-            return false;
+        AccountField.passwordToggle(this, password, () -> {
+            if (!userHasEditedPassword) password.getText().clear();
         });
 
         // 设置忘记密码按钮的点击事件
@@ -228,32 +200,17 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         password.setText(pref_user_password);
 
         password.setTransformationMethod(PasswordTransformationMethod.getInstance());
-        password.setCompoundDrawablesWithIntrinsicBounds(0, 0, R.drawable.baseline_visibility_off_24, 0);
+        ((android.widget.ImageButton) findViewById(R.id.password_toggle))
+                .setImageResource(R.drawable.baseline_visibility_off_24);
+        findViewById(R.id.password_toggle).setContentDescription(getString(R.string.account_show));
 
         // 用于判断用户有没有编辑密码框
         userHasEditedPassword = false;
     }
 
-    // 检查输入框格式信息。
     private boolean checkLogin() {
-        String phoneNumber = phone_number.getText().toString();
-        String password = this.password.getText().toString();
-        if (!InputDataVerificationUtils.phoneNumberInputVerification(phoneNumber)) {
-            phone_number.setError("请输入正确的手机号");
-            Toast.makeText(LoginActivity.this, "请输入正确的手机号", Toast.LENGTH_SHORT).show();
-            return false;
-        } else if (!InputDataVerificationUtils.passwordInputVerification(password)) {
-            this.password.setError("密码至少包含8个字符，可包含数字、大小写字母和符号", null);
-            Toast.makeText(LoginActivity.this, "密码至少包含8个字符，可包含数字、大小写字母和符号", Toast.LENGTH_SHORT).show();
-            return false;
-        } else if (InputDataVerificationUtils.phoneNumberInputVerification(phoneNumber) && InputDataVerificationUtils.passwordInputVerification(password)) {
-            // 登录
-            Log.d(TAG, "登录界面-登录界面文本框内容格式无误！");
-            return true;
-        }
-        return false;
+        return phoneField.validate() && passwordField.validate();
     }
-
 
     // 当用户编辑密码框时，清空本地存储的密码
     private void clearPassword() {
@@ -287,7 +244,7 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
             @Override
             public void onFailure(@NonNull Call call, @NonNull IOException e) {
                 Log.e(TAG, "登录界面-登录请求发送失败，考虑网络问题。\n" + e);
-                verificationCallback.onFailed(e.toString());
+                verificationCallback.onFailed(getString(R.string.account_network_error));
             }
 
             @Override
@@ -300,7 +257,9 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
                         JSONObject userObject = jsonObject.getJSONObject("user");
                         pref_user_phone_number = userObject.getString("username");
                         pref_user_token = userObject.getString("token");
-                        verificationCallback.onSuccess();
+                        runOnUiThread(() -> {
+                            if (!isDestroyed() && !isFinishing()) verificationCallback.onSuccess();
+                        });
                         Log.d(TAG, "登录界面-服务器验证登录信息成功!");
                     } catch (JSONException e) {
 //                        throw new RuntimeException(e);
@@ -328,6 +287,7 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
     private void setComponentsEnabled(boolean enabled) {
         phone_number.setEnabled(enabled);
         password.setEnabled(enabled);
+        findViewById(R.id.password_toggle).setEnabled(enabled);
         forgot_password.setEnabled(enabled);
         login_button.setEnabled(enabled);
         register.setEnabled(enabled);
@@ -378,14 +338,11 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
 
                 @Override
                 public void onFailed(String msg) {
-                    runOnUiThread(new Runnable() {
-                        @Override
-                        public void run() {
-                            // todo:改为弹窗
-                            showResultDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR,
-                                    "登录失败", "验证码错误！\n详细信息：" + msg, false);
-                            enableAllComponents();
-                        }
+                    runOnUiThread(() -> {
+                        if (isFinishing() || isDestroyed()) return;
+                        enableAllComponents();
+                        showResultDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR, "登录未完成",
+                                msg == null || msg.isEmpty() ? "请检查手机号、密码和验证码后重试。" : msg, false);
                     });
                 }
             });
@@ -411,7 +368,9 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
             Intent i = new Intent(LoginActivity.this, RegisterActivity.class);
             startActivity(i);
         } else if (view.getId() == R.id.forgot_password) {
-            Toast.makeText(LoginActivity.this, "功能开发中...", Toast.LENGTH_SHORT).show();
+            OpticDialogs.alert(this).setTitle(R.string.forgot_password)
+                    .setMessage(R.string.account_forgot)
+                    .setPositiveButton(R.string.dialog_acknowledge, null).show();
         } else if (view.getId() == R.id.developer_skip_login) {
             showDeveloperBypassConfirmation();
         }
@@ -476,7 +435,7 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
     }
 
     private void showResultDialog(int MESSAGE_TYPE, String titleContent, String informationContent, boolean isDialogFinishActivity) {
-        if (!isFinishing() && !isDestroyed() && !isStopped) {
+        if (!isFinishing() && !isDestroyed() && !isStopped && !getSupportFragmentManager().isStateSaved()) {
             GeneralMessageDialogFragment dialogFragment =
                     GeneralMessageDialogFragment.newInstance(MESSAGE_TYPE, titleContent, informationContent);
             dialogFragment.setDialogFinishActivity(isDialogFinishActivity);

@@ -1,0 +1,17 @@
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView
+        style="@style/OpticAccountLabel"
+        android:labelFor="@+id/phone_number"
+        android:text="@string/phone_number_title" />
+    <EditText
+        android:id="@+id/phone_number"
+        style="@style/OpticInput"
+        android:autofillHints="phone"
+        android:digits="0123456789"
+        android:inputType="phone"
+        android:imeOptions="actionNext"
+        android:hint="@string/phone_number" />
+    <TextView
+        android:id="@+id/phone_error"
+        style="@style/OpticFieldError" />
+</merge>

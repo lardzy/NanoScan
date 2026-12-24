@@ -33,33 +33,8 @@
                     style="@style/OpticHeading"
                     android:text="@string/login_title"
                     android:textSize="24sp" />
-                <TextView
-                    style="@style/OpticLabel"
-                    android:labelFor="@+id/phone_number"
-                    android:layout_marginTop="22dp"
-                    android:text="@string/phone_number_title" />
-                <EditText
-                    android:id="@+id/phone_number"
-                    style="@style/OpticInput"
-                    android:layout_marginTop="6dp"
-                    android:autofillHints="phone"
-                    android:digits="0123456789"
-                    android:inputType="phone"
-                    android:hint="@string/phone_number" />
-                <TextView
-                    style="@style/OpticLabel"
-                    android:labelFor="@+id/password"
-                    android:layout_marginTop="18dp"
-                    android:text="@string/password_title" />
-                <EditText
-                    android:id="@+id/password"
-                    style="@style/OpticInput"
-                    android:layout_marginTop="6dp"
-                    android:drawableEnd="@drawable/baseline_visibility_off_24"
-                    android:drawablePadding="12dp"
-                    android:hint="@string/password"
-                    android:autofillHints="password"
-                    android:inputType="textPassword" />
+                <include layout="@layout/optic_account_phone" />
+                <include layout="@layout/optic_account_password" />
                 <TextView
                     android:id="@+id/forgot_password"
                     style="@style/OpticLabel"
