@@ -35,7 +35,7 @@
                     android:textSize="24sp" />
                 <TextView
                     style="@style/OpticLabel"
-                    android:labelFor="@id/phone_number"
+                    android:labelFor="@+id/phone_number"
                     android:layout_marginTop="22dp"
                     android:text="@string/phone_number_title" />
                 <EditText
@@ -48,7 +48,7 @@
                     android:hint="@string/phone_number" />
                 <TextView
                     style="@style/OpticLabel"
-                    android:labelFor="@id/password"
+                    android:labelFor="@+id/password"
                     android:layout_marginTop="18dp"
                     android:text="@string/password_title" />
                 <EditText

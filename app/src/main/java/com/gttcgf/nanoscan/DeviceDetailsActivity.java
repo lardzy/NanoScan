@@ -13,7 +13,6 @@ import androidx.activity.OnBackPressedCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -24,9 +23,8 @@ import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+import com.gttcgf.nanoscan.ui.OpticDialogs;
 import com.gttcgf.nanoscan.databinding.ActivityDeviceDetailsBinding;
-import com.gttcgf.nanoscan.databinding.ModifyDeviceInformationDialogLayoutBinding;
 import com.gttcgf.nanoscan.screening.ScreeningDialog;
 import com.gttcgf.nanoscan.screening.SpectrumRecord;
 import com.gttcgf.nanoscan.tools.DeviceUiUtils;
@@ -42,7 +40,7 @@ public class DeviceDetailsActivity extends AppCompatActivity {
                 if (NearbyAccess.available(this)) {
                     viewModel.openScan();
                 } else {
-                    new MaterialAlertDialogBuilder(this).setTitle(R.string.nearby_request)
+                    OpticDialogs.alert(this).setTitle(R.string.nearby_request)
                             .setMessage(NearbyAccess.explanation())
                             .setNegativeButton(R.string.cancel, null)
                             .setPositiveButton(R.string.nearby_grant, (d, w) -> startActivity(NearbyAccess.settings(this)))
@@ -228,7 +226,7 @@ public class DeviceDetailsActivity extends AppCompatActivity {
 
     private void confirmDelete(SpectrumRecord record) {
         hideKeyboard();
-        new MaterialAlertDialogBuilder(this).setTitle("删除本机记录？")
+        OpticDialogs.warning(this).setTitle("删除本机记录？")
                 .setMessage(record.name + "\n" + record.detail + "\n" + record.date
                         + "\n\n该条记录的光谱和结果将一并删除，无法撤销。")
                 .setNegativeButton(R.string.cancel, null)
@@ -251,12 +249,12 @@ public class DeviceDetailsActivity extends AppCompatActivity {
         } else if (action == R.id.menu_info) {
             modifyDeviceInformation();
         } else if (action == R.id.menu_reference) {
-            new MaterialAlertDialogBuilder(this).setTitle(R.string.library_remove_reference)
+            OpticDialogs.warning(this).setTitle(R.string.library_remove_reference)
                     .setMessage("将删除「" + binding.tvDeviceName.getText() + "」在本机的参比。下次测量前请重新更新参比。已保存的光谱不受影响。")
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton("删除参比", (dialog, which) -> viewModel.deleteReference()).show();
         } else if (action == R.id.menu_forget) {
-            new MaterialAlertDialogBuilder(this).setTitle(R.string.library_remove_device)
+            OpticDialogs.warning(this).setTitle(R.string.library_remove_device)
                     .setMessage("将从当前账号移除「" + binding.tvDeviceName.getText() + "」。本机记录会保留，以后连接需重新添加设备。")
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton("移除设备", (dialog, which) -> viewModel.deleteCurrentDevice()).show();
@@ -265,21 +263,6 @@ public class DeviceDetailsActivity extends AppCompatActivity {
 
     private void modifyDeviceInformation() {
         DeviceItem item = viewModel.getUiState().getValue().getDeviceItem();
-        ModifyDeviceInformationDialogLayoutBinding editor =
-                ModifyDeviceInformationDialogLayoutBinding.inflate(getLayoutInflater());
-        editor.deviceNameInput.setText(item.getDeviceName());
-        editor.deviceTypeInput.setText(item.getDeviceType());
-        editor.deviceInfoInput.setText(item.getDeviceMac());
-        AlertDialog dialog = new MaterialAlertDialogBuilder(this).setTitle(R.string.library_info)
-                .setView(editor.getRoot()).setNegativeButton(R.string.cancel, null)
-                .setPositiveButton("保存", null).show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v -> {
-            String name = editor.deviceNameInput.getText().toString().trim();
-            if (name.isEmpty() || name.length() > 20) {
-                editor.deviceNameInput.setError("请输入 1 至 20 个字符");
-                return;
-            }
-            if (name.equals(item.getDeviceName()) || viewModel.renameDevice(name)) dialog.dismiss();
-        });
+        OpticDialogs.device(this, item, viewModel::renameDevice, null);
     }
 }

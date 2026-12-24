@@ -7,7 +7,6 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -17,7 +16,7 @@ import androidx.activity.result.ActivityResult;
 import androidx.activity.result.ActivityResultCallback;
 import androidx.activity.result.ActivityResultLauncher;
 import androidx.activity.result.contract.ActivityResultContracts;
-import androidx.appcompat.app.AlertDialog;
+import com.gttcgf.nanoscan.ui.OpticDialogs;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -28,7 +27,6 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.gttcgf.nanoscan.tools.SpectralDataUtils;
 
 import java.util.List;
-import java.util.Objects;
 
 public class DeviceListActivity extends AppCompatActivity {
     private static final String ADD_NEARBY = "add.nearby";
@@ -41,8 +39,7 @@ public class DeviceListActivity extends AppCompatActivity {
     private Button button_add_device;
     private ImageButton imageButton_back;
     private View.OnClickListener onClickListener;
-    private TextView device_type_input, device_info_input, device_list_empty;
-    private EditText device_name_input;
+    private TextView device_list_empty;
     private ActivityResultLauncher<Intent> activityResultLauncher;
     private MainActivityDeviceListAdapter adapter;
     private static final String TAG = "DeviceListActivity";
@@ -134,59 +131,36 @@ public class DeviceListActivity extends AppCompatActivity {
 
     // 用于长按列表项目条修改项目条内容。
     private void modifyDeviceInformation(int position) {
-        AlertDialog.Builder builder = new AlertDialog.Builder(DeviceListActivity.this);
-        builder.setTitle("修改设备信息");
-        View view = getLayoutInflater().inflate(R.layout.modify_device_information_dialog_layout, null);
-        device_type_input = view.findViewById(R.id.device_type_input);
-        device_info_input = view.findViewById(R.id.device_info_input);
-        device_name_input = view.findViewById(R.id.device_name_input);
-        device_name_input.setText(itemList.get(position).getDeviceName());
-        device_type_input.setText(itemList.get(position).getDeviceType());
-        device_info_input.setText(itemList.get(position).getDeviceMac());
-
-        builder.setView(view);
-
-        builder.setPositiveButton("确认", (dialog, which) -> {
-            if (device_name_input.getText().toString().isEmpty() || device_name_input.getText().toString().length() > 20) {
-                Toast.makeText(DeviceListActivity.this, "设备名称格式有误!", Toast.LENGTH_SHORT).show();
-                return;
+        DeviceItem item = itemList.get(position);
+        OpticDialogs.device(this, item, name -> {
+            int index = itemList.indexOf(item);
+            if (index < 0) return false;
+            String previous = item.getDeviceName();
+            item.setDeviceName(name);
+            if (!SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList)) {
+                item.setDeviceName(previous);
+                Toast.makeText(this, "未能保存仪器名称", Toast.LENGTH_SHORT).show();
+                return false;
             }
-            itemList.get(position).setDeviceName(device_name_input.getText().toString());
-            adapter.notifyItemChanged(position);
-            Toast.makeText(DeviceListActivity.this, "修改成功", Toast.LENGTH_SHORT).show();
-            // 将修改后的数据写入文件
-            SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList);
-        });
-        DeviceItem selected = itemList.get(position);
-        builder.setNeutralButton("删除设备", (dialog, which) ->
-                new AlertDialog.Builder(this).setTitle(R.string.library_remove_device)
-                        .setMessage("将移除「" + selected.getDeviceName() + "」，本机光谱记录会保留。")
-                        .setNegativeButton(R.string.cancel, null)
-                        .setPositiveButton("移除设备", (confirm, index) -> {
-                            int current = itemList.indexOf(selected);
-                            if (current < 0) return;
-                            itemList.remove(current);
-                            if (!SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList)) {
-                                itemList.add(current, selected);
-                                Toast.makeText(this, "移除设备失败", Toast.LENGTH_SHORT).show();
-                                return;
-                            }
-                            adapter.notifyItemRemoved(current);
-                            adapter.notifyItemRangeChanged(current, itemList.size() - current);
-                            updateEmptyState();
-                        }).show());
-        builder.setNegativeButton("取消", (dialog, which) -> {
-        });
-        // 创建AlertDialog
-        AlertDialog dialog = builder.create();
-        // 设置自定义背景（圆角）
-        Objects.requireNonNull(dialog.getWindow()).setBackgroundDrawableResource(R.drawable.rounded_rectangle);
-        // 显示AlertDialog
-        dialog.show();
+            adapter.notifyItemChanged(index);
+            return true;
+        }, () -> OpticDialogs.warning(this).setTitle(R.string.library_remove_device)
+                .setMessage("将移除「" + item.getDeviceName() + "」，本机光谱记录会保留。")
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.dialog_remove_device, (confirm, index) -> {
+                    int current = itemList.indexOf(item);
+                    if (current < 0) return;
+                    itemList.remove(current);
+                    if (!SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList)) {
+                        itemList.add(current, item);
+                        Toast.makeText(this, "移除仪器失败", Toast.LENGTH_SHORT).show();
+                        return;
+                    }
+                    adapter.notifyItemRemoved(current);
+                    updateEmptyState();
+                }).show());
     }
 
-
-    // 添加设备，更新列表和本地配置文件
     private void addDevice(DeviceItem newItem) {
         // TODO: 2024/8/5 这里需要调整，由于校验设备已经刷新了设备token，此处就算设备已存在，也要更新信息
         // 检查列表中是否有重复设备，使用mac地址校验。

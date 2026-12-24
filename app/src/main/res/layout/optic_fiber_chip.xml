@@ -1,0 +1,13 @@
+<com.google.android.material.chip.Chip xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/Widget.Material3.Chip.Filter"
+    android:layout_width="wrap_content"
+    android:layout_height="wrap_content"
+    android:checkable="true"
+    android:textSize="14sp"
+    android:textColor="@color/fiber_ink"
+    app:chipCornerRadius="13dp"
+    app:chipMinHeight="39dp"
+    app:checkedIconVisible="false"
+    app:chipBackgroundColor="@color/fiber_surface"
+    app:chipStrokeWidth="0dp" />

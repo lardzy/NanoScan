@@ -1,60 +1,25 @@
-<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:background="@drawable/rounded_rectangle"
-    android:paddingHorizontal="24dp"
-    android:paddingVertical="18dp">
-
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:fillViewport="true">
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingVertical="12dp">
-
+    style="@style/OpticPanelContent">
+    <ScrollView style="@style/OpticPanelScroll">
+        <LinearLayout style="@style/OpticPanelFields">
             <ImageView
                 android:id="@+id/iv_icon"
-                android:layout_width="64dp"
-                android:layout_height="64dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/baseline_check_circle_24" />
-
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:padding="10dp"
+                android:layout_marginBottom="14dp"
+                android:importantForAccessibility="no" />
             <TextView
                 android:id="@+id/tv_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:gravity="center"
-                android:textColor="#212B41"
-                android:textSize="23sp"
-                android:textStyle="bold" />
-
+                style="@style/OpticPanelTitle" />
             <TextView
                 android:id="@+id/tv_message_content"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:gravity="center"
-                android:textColor="#526784"
-                android:textSize="16sp" />
+                style="@style/OpticPanelBody" />
         </LinearLayout>
     </ScrollView>
-
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/btn_accept"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
-        android:minHeight="52dp"
-        android:backgroundTint="@color/main_color"
-        android:text="@string/ok"
-        android:textSize="17sp" />
+        style="@style/OpticAction"
+        android:layout_marginTop="22dp"
+        android:text="@string/dialog_acknowledge" />
 </LinearLayout>

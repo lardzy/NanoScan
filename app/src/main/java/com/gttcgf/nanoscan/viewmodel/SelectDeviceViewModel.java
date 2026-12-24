@@ -9,7 +9,6 @@ import androidx.lifecycle.LiveData;
 import androidx.lifecycle.MutableLiveData;
 
 import com.ISCSDK.ISCNIRScanSDK;
-import com.gttcgf.nanoscan.data.model.UserSession;
 import com.gttcgf.nanoscan.data.repository.DeviceRepository;
 import com.gttcgf.nanoscan.data.repository.UserSessionRepository;
 import com.gttcgf.nanoscan.ui.common.UiEvent;
@@ -80,10 +79,6 @@ public class SelectDeviceViewModel extends AndroidViewModel {
 
     public LiveData<UiEvent<SelectDeviceAction>> getEvents() {
         return events;
-    }
-
-    public UserSession getCurrentSession() {
-        return userSessionRepository.getCurrentSession();
     }
 
     public boolean authorizeDeviceLocallyForDeveloper(@NonNull String deviceName, @NonNull String macAddress) {

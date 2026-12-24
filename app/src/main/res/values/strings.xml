@@ -123,8 +123,8 @@
     <string name="not_preheat_toggle">不预热光源</string>
     <string name="recent_spectral_data_list_empty">近期无光谱测量数据</string>
     <string name="scan_contentDescription">开始扫描</string>
-    <string name="nano_confirmation_title">确定选择这个设备吗？</string>
-    <string name="nano_confirmation_msg">请输入授权码以继续绑定设备\n%s</string>
+    <string name="nano_confirmation_title">验证仪器授权</string>
+    <string name="nano_confirmation_msg">请输入或扫描机身授权码\n蓝牙地址  %s</string>
     <string name="ok">确定</string>
     <string name="device_list_empty">设备列表为空</string>
     <string name="verification_dialog_title">请输入数字验证码</string>
@@ -144,8 +144,8 @@
     <string name="connecting_progress">%d%%</string>
     <string name="connected_to_the_device">仪器已连接，正在读取校准数据</string>
     <string name="device_connected">正在核对仪器状态</string>
-    <string name="calibration_coefficient_receiving">校准系数  %1$s / %2$s</string>
-    <string name="calibration_matrix_receiving">校准矩阵  %1$s / %2$s</string>
+    <string name="calibration_coefficient_receiving">校准系数  %1$d / %2$d</string>
+    <string name="calibration_matrix_receiving">校准矩阵  %1$d / %2$d</string>
     <string name="calibration_coefficient_and_matrix_read_from_local">已读取本地校准数据</string>
     <string name="calibration_coefficient_received">校准系数接收完成</string>
     <string name="calibration_matrix_received">校准矩阵接收完成</string>
@@ -161,9 +161,9 @@
     <string name="chart_no_data_text">无数据</string>
 
     <string name="device_connect_timeout">连接超时,请返回重试</string>
-    <string name="troubleshooting_prompt_text_step_1">故障排查：\n检查设备底部电源开关是否移动至“ON”处</string>
-    <string name="troubleshooting_prompt_text_step_2">故障排查：\n检查设备正面电源及蓝牙指示灯是否打开</string>
-    <string name="troubleshooting_prompt_text_step_3">故障排查：\n检查手机蓝牙是否已经启动</string>
+    <string name="troubleshooting_prompt_text_step_1">检查仪器底部的电源开关，确认已拨到 ON。</string>
+    <string name="troubleshooting_prompt_text_step_2">检查仪器正面的电源灯和蓝牙指示灯，确认都已亮起。</string>
+    <string name="troubleshooting_prompt_text_step_3">打开手机蓝牙，确认已授权访问附近的设备。将仪器靠近手机，再返回仪器页重试。</string>
     <string name="connection_interruption_dialog_title">连接中断</string>
     <string name="connection_interruption_dialog_content">连接意外中断，请返回重试！</string>
     <string name="connection_successful_dialog_content">设备连接成功</string>
@@ -172,8 +172,8 @@
     <string name="file_prefix">GTTC</string>
     <string name="device_information_cannot_be_obtained">无法获得设备信息，软件发生异常！</string>
     <string name="device_information_cannot_be_obtained_dialog_title">软件发生异常</string>
-    <string name="confirm_update_local_reference_dialog_tile">请将\'参比白板\'置于采集口</string>
-    <string name="confirm_update_local_reference_dialog_content">注意，此操作将显著影响光谱的准确性！\n请清洁采集口，并将参比白板置于采集口，确保稳定后点击\'继续\'。</string>
+    <string name="confirm_update_local_reference_dialog_tile">更新本地参比</string>
+    <string name="confirm_update_local_reference_dialog_content">请先清洁采集口，再将参比白板平稳贴合。确认位置无误后开始采集。</string>
     <string name="button_continue">继续</string>
     <string name="reference_update_success_dialog_tile">参比更新成功</string>
     <string name="reference_update_success_dialog_content">本地参比更新成功，下一次扫描生效。</string>

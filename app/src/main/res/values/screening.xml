@@ -15,22 +15,23 @@
     <string name="screening_online">服务器预测 ▾</string>
     <style name="ScreeningToolbarButton">
         <item name="android:layout_width">wrap_content</item>
-        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
         <item name="android:minWidth">56dp</item>
         <item name="android:gravity">center</item>
         <item name="android:background">?attr/selectableItemBackground</item>
-        <item name="android:textColor">#185AC4</item>
+        <item name="android:textColor">@color/optical_blue</item>
         <item name="android:textSize">15sp</item>
         <item name="android:paddingHorizontal">10dp</item>
         <item name="android:focusable">true</item>
     </style>
     <style name="ScreeningFullScreen" parent="Theme.Material3.Light.NoActionBar">
-        <item name="colorPrimary">#185AC4</item>
+        <item name="colorPrimary">@color/optical_blue</item>
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowLightNavigationBar">true</item>
         <item name="android:statusBarColor">#FFFFFF</item>
         <item name="android:navigationBarColor">#FFFFFF</item>
-        <item name="android:windowBackground">#F3F6FB</item>
+        <item name="android:windowBackground">@color/paper</item>
     </style>
 </resources>

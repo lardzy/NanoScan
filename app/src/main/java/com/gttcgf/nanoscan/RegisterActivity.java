@@ -173,6 +173,15 @@ public class RegisterActivity extends AppCompatActivity {
             startActivity(intent);
         });
 
+        getSupportFragmentManager().setFragmentResultListener(VerificationCodeDialogFragment.RESULT,
+                this, (key, result) -> {
+                    String code = result.getString("code", "");
+                    if (!code.isEmpty()) {
+                        digit_code = code;
+                        sms_verification_code.setText(code);
+                        startCountingDown(5);
+                    }
+                });
         // 获取验证码按钮的点击事件
         get_verification_code.setOnClickListener(v -> {
             if (!InputDataVerificationUtils.phoneNumberInputVerification(phone_number.getText().toString())) {
@@ -180,23 +189,7 @@ public class RegisterActivity extends AppCompatActivity {
                 Toast.makeText(RegisterActivity.this, "请输入正确的手机号", Toast.LENGTH_SHORT).show();
                 return;
             }
-            DialogFragment df = VerificationCodeDialogFragment.newInstance(phone_number.getText().toString(), new VerificationCodeDialogFragment.GetCaptchaCodeCallback() {
-                @Override
-                public void getCode(String code) {
-                    // 如果获取的验证码不为空，则更新验证码文本框，并且设定冷却时间
-                    if (!code.isEmpty()) {
-                        digit_code = code;
-                        sms_verification_code.setText(code);
-                        startCountingDown(5);
-                    }
-                }
-
-                @Override
-                public void onDialogDismiss(boolean isDismissedWithResult) {
-
-                }
-
-            });
+            DialogFragment df = VerificationCodeDialogFragment.newInstance(phone_number.getText().toString());
             // 显示弹窗
             df.show(getSupportFragmentManager(), "VerificationCodeDialogFragment");
 

@@ -10,6 +10,7 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.gttcgf.nanoscan.databinding.DialogScreeningBinding;
+import com.gttcgf.nanoscan.ui.OpticalView;
 import com.gttcgf.nanoscan.r210.FastScreening;
 import com.gttcgf.nanoscan.r210.R210Scan;
 import com.gttcgf.nanoscan.r210.Report;
@@ -44,6 +45,8 @@ final class ScreeningPanel {
 
     ScreeningPanel(DialogScreeningBinding binding, Actions actions, boolean device) {
         this.binding = binding;
+        binding.analysisArt.setScene(OpticalView.Scene.ANALYZE);
+        binding.analysisArt.setClipToOutline(true);
         body = binding.body;
         ui = new ScreenViews(body.getContext());
         action = actions;

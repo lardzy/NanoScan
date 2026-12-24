@@ -12,7 +12,7 @@ import static com.ISCSDK.ISCNIRScanSDK.storeBooleanPref;
 import static com.ISCSDK.ISCNIRScanSDK.storeStringPref;
 
 import android.annotation.SuppressLint;
-import android.app.AlertDialog;
+import com.gttcgf.nanoscan.ui.OpticDialogs;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothDevice;
 import android.bluetooth.BluetoothManager;
@@ -36,7 +36,6 @@ import android.view.View;
 import android.view.animation.Animation;
 import android.view.animation.AnimationUtils;
 import android.widget.Button;
-import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -180,7 +179,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     // 当前选择的设备的MAC地址
     private String preferredDevice;
     private final Handler mHandler = new Handler(Looper.getMainLooper());
-    private AlertDialog alertDialog;
     // region 设备的校准系数和矩阵
     private byte[] refCoeff;
     private byte[] refMatrix;
@@ -345,6 +343,14 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             return;
         }
         initialComponent();
+        getSupportFragmentManager().setFragmentResultListener(
+                ConfirmUpdateLocalReferenceDialogFragment.CONFIRMED, this, (key, result) -> {
+                    if (!stage.interactive() || !functionList.get(2).isSelected() || isDeviceScanning
+                            || screening.busy() || savingCapture) return;
+                    upDateScanMethod();
+                    PerformScan(1000);
+                    enableAllComponent(false);
+                });
         observeScanViewModel();
         screening.observeStatus(this, this::updateScreeningControls);
 
@@ -620,15 +626,17 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     private void selectPredictionRoute() {
         if (!stage.interactive() || screening.busy() || isDeviceScanning) return;
-        new AlertDialog.Builder(this).setTitle("采集并预测")
-                .setSingleChoiceItems(new String[]{"本机快速筛查 · 支持追加测点", "服务器预测 · 上传单条光谱"},
-                        localPrediction ? 0 : 1, (dialog, index) -> {
-                            localPrediction = index == 0;
-                            appendNext = false;
-                            updateScreeningControls();
-                            dialog.dismiss();
-                        })
-                .setNegativeButton("取消", null).show();
+        OpticDialogs.choose(this, R.string.dialog_prediction_method, localPrediction ? 0 : 1,
+                new OpticDialogs.Choice(R.drawable.optic_mobile, R.string.optic_hero,
+                        getString(R.string.dialog_local_hint), () -> chooseRoute(true)),
+                new OpticDialogs.Choice(R.drawable.optic_cloud, R.string.dialog_server,
+                        getString(R.string.dialog_server_hint), () -> chooseRoute(false)));
+    }
+
+    private void chooseRoute(boolean local) {
+        if (localPrediction != local) appendNext = false;
+        localPrediction = local;
+        updateScreeningControls();
     }
 
     private boolean offlineScan() {
@@ -672,21 +680,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     private void nameCapture() {
         NirSpectralData record = pendingCapture;
         if (!stage.interactive() || record == null || captureSaved || savingCapture || isDeviceScanning) return;
-        EditText name = new EditText(this);
-        name.setSingleLine();
-        name.setText(record.getCaptureName());
-        name.setSelectAllOnFocus(true);
-        name.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(64)});
-        AlertDialog dialog = new AlertDialog.Builder(this).setTitle("保存本条光谱")
-                .setMessage("保存吸光度、反射率、光强和参比。可在「检索光谱」中按名称查找。")
-                .setView(name).setPositiveButton("保存", null).setNegativeButton(R.string.cancel, null).show();
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(button -> {
-            String title = name.getText().toString().trim();
-            if (title.isEmpty()) {
-                name.setError("请输入样品名或编号");
-                return;
-            }
-            dialog.dismiss();
+        OpticDialogs.sampleName(this, getString(R.string.save_capture),
+                "保存吸光度、反射率、光强和参比。可在「检索光谱」中按名称查找。", record.getCaptureName(), title -> {
             if (record != pendingCapture || savingCapture || captureSaved) return;
             record.labelCapture(title, record.getCaptureMode());
             savingCapture = true;
@@ -698,8 +693,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     savingCapture = false;
                     captureSaved = saved;
                     updateScreeningControls();
-                    Toast.makeText(this, saved ? "已保存本机光谱" : "保存失败，请检查存储空间或重试",
-                            Toast.LENGTH_SHORT).show();
+                    if (!saved) showDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR,
+                            "未能保存光谱", "请检查存储空间，再点「保存本条光谱」重试。", false, "capture.save");
                 });
             });
         });
@@ -768,28 +763,22 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                 enableAllComponent(false);
             } else if (currentScanMethod == ScanMethod.ScanAndPredict) {
                 if (offlineScan() && screening.deviceSample() && !appendNext) {
-                    new AlertDialog.Builder(this).setTitle("本次测量属于哪块面料？")
-                            .setMessage("已有 " + screening.pointCount() + " 条光谱。选择新样品会替换当前草稿，已保存记录不受影响。")
-                            .setPositiveButton("同一样品", (d, i) -> { appendNext = true; beginPrediction(); })
-                            .setNegativeButton("新样品", (d, i) -> beginPrediction())
-                            .setNeutralButton("取消", null).show();
+                    OpticDialogs.choose(this, R.string.dialog_sample_choice, -1,
+                            new OpticDialogs.Choice(R.drawable.optic_layers, R.string.dialog_same_sample,
+                                    getString(R.string.dialog_add_hint, screening.pointCount() + 1),
+                                    () -> { appendNext = true; beginPrediction(); }),
+                            new OpticDialogs.Choice(R.drawable.optic_add, R.string.dialog_new_sample,
+                                    getString(R.string.dialog_replace_hint), this::beginPrediction));
                     return;
                 }
                 beginPrediction();
             } else if (currentScanMethod == ScanMethod.Maintain) {
                 // 当采集模式为维护模式，即更新本地参比
                 // 显示警告弹窗，确保用户不是意外点击
-                ConfirmUpdateLocalReferenceDialogFragment confirmDialog = ConfirmUpdateLocalReferenceDialogFragment.newInstance();
-                confirmDialog.setClickListener(view1 -> {
-                    if (view1.getId() == R.id.button_cancel) {
-                        confirmDialog.dismiss();
-                    } else if (view1.getId() == R.id.button_confirm) {
-                        confirmDialog.dismiss();
-                        PerformScan(1000);
-                        enableAllComponent(false);
-                    }
-                });
-                confirmDialog.show(getSupportFragmentManager(), "用户尝试更新本地参比。");
+                if (getSupportFragmentManager().findFragmentByTag("reference.confirm") == null) {
+                    new ConfirmUpdateLocalReferenceDialogFragment()
+                            .showNow(getSupportFragmentManager(), "reference.confirm");
+                }
             }
         } else if (view.getId() == R.id.tv_predict_result_title) {
             // TODO: 2024/8/16 展开前判断是否有内容、内容是否最新

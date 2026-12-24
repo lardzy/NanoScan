@@ -18,7 +18,7 @@ import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 /** Shared typography, colour and spacing for the data-driven result rows. */
 final class ScreenViews {
-    static final int INK = 0xff142c4b, SUB = 0xff556b86, BLUE = 0xff185ac4, PALE = 0xffeaf2ff;
+    static final int INK = 0xff10203b, SUB = 0xff53647f, BLUE = 0xff2457ce, PALE = 0xffe9f0ff;
     static final int GREEN = 0xff007564, MINT = 0xffddf6ee, AMBER = 0xff995309, SAND = 0xfffff2da;
     static final int WHITE = 0xffffffff, DIVIDER = 0xffe5edf7;
     final Context context;

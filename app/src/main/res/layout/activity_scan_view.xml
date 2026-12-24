@@ -163,9 +163,12 @@
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
                             android:background="@color/zxing_transparent"
-                            app:tabGravity="center"
+                            app:tabGravity="fill"
                             app:tabIndicatorColor="@color/optical_blue"
-                            app:tabMode="scrollable"
+                            app:tabMode="fixed"
+                            app:tabPaddingStart="4dp"
+                            app:tabPaddingEnd="4dp"
+                            app:tabMinWidth="0dp"
                             app:tabSelectedTextColor="@color/optical_blue"
                             app:tabTextColor="@color/subtle_ink" />
 
@@ -291,6 +294,7 @@
 
                                 <ImageView
                                     android:id="@+id/iv_result_indicator"
+                                    android:importantForAccessibility="no"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
                                     android:layout_gravity="start|center"
@@ -371,6 +375,7 @@
 
                                     <ImageView
                                         android:id="@+id/iv_predict_result_saved"
+                                        android:contentDescription="@string/dialog_saved_result"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:scaleType="fitCenter"
@@ -436,6 +441,7 @@
 
                 <TextView
                     android:id="@+id/save_capture"
+                    android:accessibilityLiveRegion="polite"
                     style="@style/ScreeningToolbarButton"
                     android:layout_width="match_parent"
                     android:gravity="center"

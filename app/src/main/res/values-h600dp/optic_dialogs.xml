@@ -1,0 +1,6 @@
+<resources>
+    <dimen name="dialog_reference_image">154dp</dimen>
+    <dimen name="dialog_choice_gap">14dp</dimen>
+    <dimen name="dialog_vertical_padding">22dp</dimen>
+    <dimen name="dialog_captcha_image">88dp</dimen>
+</resources>

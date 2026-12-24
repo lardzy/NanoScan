@@ -28,7 +28,6 @@ import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 
 import com.ISCSDK.ISCNIRScanSDK;
-import com.gttcgf.nanoscan.data.model.UserSession;
 import com.gttcgf.nanoscan.databinding.ActivitySelectDeviceViewBinding;
 import com.gttcgf.nanoscan.databinding.NearbyStatusBinding;
 import com.gttcgf.nanoscan.ui.state.SelectDeviceUiState;
@@ -81,6 +80,9 @@ public class SelectDeviceViewActivity extends AppCompatActivity {
             viewModel.discovery(Phase.FINISHED);
             confirmationDialog(device.getNanoMac(), device.getNanoName());
         });
+        getSupportFragmentManager().setFragmentResultListener(DevicePermissionCheckFragment.AUTHORIZED,
+                this, (key, result) -> viewModel.onDeviceAuthorized(
+                        result.getString("name"), result.getString("mcode"), result.getString("token")));
         viewModel.getUiState().observe(this, this::render);
         viewModel.getEvents().observe(this, event -> {
             SelectDeviceViewModel.SelectDeviceAction action = event == null ? null : event.getContentIfNotHandled();
@@ -230,26 +232,9 @@ public class SelectDeviceViewActivity extends AppCompatActivity {
             return;
         }
 
-        UserSession session = viewModel.getCurrentSession();
-        Bundle bundle = new Bundle();
-        bundle.putString("username", session.getPhoneNumber());
-        bundle.putString("password", session.getPassword());
-        bundle.putString("pcode", session.getIpAddress());
-        bundle.putString("mcode", mac);
-        bundle.putString("token", session.getToken());
-
-        DevicePermissionCheckFragment checkFragment = DevicePermissionCheckFragment.newInstance(bundle, new DevicePermissionCheckFragment.VerifyDevicePermissionCallback() {
-            @Override
-            public void onSuccess(String token) {
-                if (!token.isEmpty()) {
-                    viewModel.onDeviceAuthorized(name, mac, token);
-                }
-            }
-
-            @Override
-            public void onFailed() {
-            }
-        });
-        checkFragment.show(getSupportFragmentManager(), "DevicePermissionCheckFragment");
+        if (getSupportFragmentManager().findFragmentByTag("instrument.authorize") == null) {
+            DevicePermissionCheckFragment.create(name, mac)
+                    .showNow(getSupportFragmentManager(), "instrument.authorize");
+        }
     }
 }

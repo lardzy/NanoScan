@@ -1,33 +1,38 @@
 <?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
-    android:layout_width="match_parent"
-    android:layout_height="wrap_content">
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:paddingHorizontal="24dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="8dp"
-        android:orientation="vertical">
-        <TextView style="@style/LibraryText" android:labelFor="@id/device_name_input"
-            android:text="@string/device_information_dialog_device_name" />
-        <EditText android:id="@+id/device_name_input"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:minHeight="48dp"
-            android:hint="@string/device_information_dialog_device_name_hint"
+    style="@style/OpticDialogScroll">
+    <LinearLayout style="@style/OpticDialogContent">
+        <TextView
+            style="@style/OpticFieldTitle"
+            android:labelFor="@+id/device_name_input"
+            android:text="@string/dialog_device_name" />
+        <EditText
+            android:id="@+id/device_name_input"
+            style="@style/OpticInput"
+            android:hint="@string/dialog_device_hint"
+            android:imeOptions="actionDone"
             android:inputType="text"
-            android:singleLine="true"
-            android:textSize="16sp" />
-        <TextView style="@style/LibraryText" android:layout_marginTop="10dp"
-            android:text="@string/device_information_dialog_device_type" />
-        <TextView android:id="@+id/device_type_input" style="@style/LibraryHeading"
-            android:layout_width="match_parent" android:layout_marginTop="4dp"
-            android:textSize="16sp" />
-        <TextView style="@style/LibraryText" android:layout_marginTop="14dp"
-            android:text="@string/device_information_dialog_device_info" />
-        <TextView android:id="@+id/device_info_input" style="@style/LibraryText"
-            android:layout_width="match_parent" android:layout_marginTop="4dp"
-            android:textIsSelectable="true" android:textColor="#20334E" android:textSize="15sp" />
+            android:selectAllOnFocus="true" />
+        <TextView
+            android:id="@+id/input_error"
+            style="@style/OpticFieldError" />
+        <TextView
+            android:id="@+id/device_type_input"
+            style="@style/OpticLabel"
+            android:layout_marginTop="14dp" />
+        <TextView
+            android:id="@+id/device_info_input"
+            style="@style/OpticLabel"
+            android:textIsSelectable="true"
+            android:layout_marginTop="3dp"
+            android:textColor="@color/ink" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/remove_device"
+            style="@style/OpticLink"
+            android:textColor="@color/critical"
+            android:layout_marginStart="-10dp"
+            android:layout_marginTop="6dp"
+            android:text="@string/dialog_remove_device"
+            android:visibility="gone" />
     </LinearLayout>
 </ScrollView>

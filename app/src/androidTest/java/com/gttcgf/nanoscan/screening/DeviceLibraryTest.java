@@ -2,8 +2,8 @@ package com.gttcgf.nanoscan.screening;
 
 import android.app.Instrumentation;
 import android.content.Context;
+import static com.gttcgf.nanoscan.VisualChecks.screenshot;
 import android.content.Intent;
-import android.graphics.Bitmap;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.inspector.WindowInspector;
@@ -35,7 +35,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -69,17 +68,6 @@ public final class DeviceLibraryTest {
             SystemClock.sleep(40);
         } while (SystemClock.elapsedRealtime() < deadline);
         fail(description);
-    }
-
-    private void screenshot(String name) throws IOException {
-        if (!"true".equals(InstrumentationRegistry.getArguments().getString("captureLayout"))) return;
-        SystemClock.sleep(600);
-        Bitmap image = runner.getUiAutomation().takeScreenshot();
-        try (FileOutputStream out = new FileOutputStream(new File(context.getCacheDir(), name + ".png"))) {
-            assertTrue(image.compress(Bitmap.CompressFormat.PNG, 100, out));
-        } finally {
-            image.recycle();
-        }
     }
 
     private void menu(ActivityScenario<DeviceDetailsActivity> scenario, int action, boolean recreate) throws IOException {
@@ -136,6 +124,7 @@ public final class DeviceLibraryTest {
             waitFor(scenario, "empty device", a -> a.findViewById(R.id.empty_state).isShown());
             screenshot("library-empty");
             menu(scenario, R.id.menu_reference, false);
+            screenshot("library-warning");
             dialogButton(scenario, android.R.id.button2);
             menu(scenario, R.id.menu_forget, false);
             dialogButton(scenario, android.R.id.button2);
@@ -178,6 +167,18 @@ public final class DeviceLibraryTest {
                         && state.sample.name.equals(pair.name) && state.sample.deviceId.equals(pair.deviceId);
             });
             screenshot("library-result");
+            scenario.onActivity(host -> host.getSupportFragmentManager().findFragmentByTag("r210.screen")
+                    .requireView().findViewById(R.id.history).performClick());
+            waitFor(scenario, "history item", host -> {
+                for (View root : WindowInspector.getGlobalWindowViews()) {
+                    View item = root.findViewById(R.id.record_title);
+                    if (item != null && item.isShown()) return true;
+                }
+                return false;
+            });
+            screenshot("library-history");
+            dialogButton(scenario, android.R.id.button2);
+            runner.waitForIdleSync();
             scenario.onActivity(a -> ((DialogFragment) a.getSupportFragmentManager().findFragmentByTag("r210.screen")).dismiss());
             waitFor(scenario, "back to results", a -> !details(a).getUiState().getValue().isLoading() && first(a) != null);
             scenario.onActivity(a -> assertTrue(first(a).performLongClick()));

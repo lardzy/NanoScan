@@ -1,85 +1,70 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:layout_gravity="center"
-    android:background="@drawable/rounded_rectangle"
-    android:orientation="vertical">
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_gravity="center"
-        android:layout_weight="1"
-        android:gravity="center"
-        android:text="@string/verification_dialog_title"
-        android:textColor="@color/gray"
-        android:textStyle="bold"
-        android:textSize="18sp"
-        android:visibility="visible" />
-
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_gravity="center"
-        android:layout_weight="1">
-
-        <ImageView
-            android:id="@+id/imageViewVerificationCode"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:contentDescription="@string/verification_code_Description"
-            android:visibility="invisible"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="parent" />
-
-        <ProgressBar
-            android:id="@+id/progressBar"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="visible"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="parent" />
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
-
-    <EditText
-        android:id="@+id/editTextVerificationInput"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:hint="@string/enter_verification_code"
-        android:inputType="text" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
-        android:layout_weight="1"
-        android:gravity="end|center_vertical"
-        android:orientation="horizontal">
-
-        <Button
+    style="@style/OpticPanelContent">
+    <ScrollView style="@style/OpticPanelScroll">
+        <LinearLayout style="@style/OpticPanelFields">
+            <TextView
+                style="@style/OpticPanelTitle"
+                android:text="@string/dialog_captcha" />
+            <FrameLayout
+                android:id="@+id/refresh_code"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/dialog_captcha_image"
+                android:layout_marginTop="16dp"
+                android:background="@drawable/optic_input"
+                android:foreground="?attr/selectableItemBackground"
+                android:clickable="true"
+                android:focusable="true"
+                android:contentDescription="@string/dialog_captcha_refresh">
+                <ImageView
+                    android:id="@+id/imageViewVerificationCode"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:scaleType="fitCenter"
+                    android:padding="10dp"
+                    android:importantForAccessibility="no"
+                    android:visibility="gone" />
+                <ProgressBar
+                    android:id="@+id/progressBar"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_gravity="center" />
+                <TextView
+                    android:id="@+id/captcha_retry"
+                    style="@style/OpticLabel"
+                    android:layout_gravity="center"
+                    android:paddingHorizontal="10dp"
+                    android:text="@string/dialog_captcha_retry"
+                    android:textColor="@color/optical_blue"
+                    android:visibility="gone" />
+            </FrameLayout>
+            <TextView
+                android:id="@+id/captcha_tip"
+                style="@style/OpticLabel"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="5dp"
+                android:accessibilityLiveRegion="polite"
+                android:text="@string/dialog_captcha_load" />
+            <EditText
+                android:id="@+id/editTextVerificationInput"
+                style="@style/OpticInput"
+                android:layout_marginTop="10dp"
+                android:hint="@string/enter_verification_code"
+                android:imeOptions="actionDone"
+                android:inputType="textNoSuggestions"
+                android:saveEnabled="false" />
+            <TextView
+                android:id="@+id/input_error"
+                style="@style/OpticFieldError" />
+        </LinearLayout>
+    </ScrollView>
+    <LinearLayout style="@style/OpticPanelActions">
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/button_cancel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:backgroundTint="@color/accept_button"
+            style="@style/OpticPanelNegative"
             android:text="@string/cancel" />
-
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/button_confirm"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:backgroundTint="@color/accept_button"
-            android:layout_marginEnd="8dp"
+            style="@style/OpticPanelPositive"
             android:text="@string/confirm" />
-
     </LinearLayout>
-
-
 </LinearLayout>

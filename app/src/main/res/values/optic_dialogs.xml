@@ -1,0 +1,151 @@
+<resources>
+    <dimen name="dialog_reference_image">106dp</dimen>
+    <dimen name="dialog_choice_gap">8dp</dimen>
+    <style name="OpticDialogMotion" parent="">
+        <item name="android:windowEnterAnimation">@anim/optic_enter</item>
+        <item name="android:windowExitAnimation">@anim/optic_exit</item>
+    </style>
+    <style name="OpticDialogTheme" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:windowAnimationStyle">@style/OpticDialogMotion</item>
+        <item name="android:backgroundDimAmount">0.36</item>
+        <item name="android:windowMinWidthMinor">100%</item>
+        <item name="android:windowMinWidthMajor">100%</item>
+        <item name="materialAlertDialogTitleTextStyle">@style/OpticDialogTitle</item>
+        <item name="materialAlertDialogBodyTextStyle">@style/OpticDialogBody</item>
+        <item name="buttonBarPositiveButtonStyle">@style/OpticDialogPrimary</item>
+        <item name="buttonBarNegativeButtonStyle">@style/OpticDialogSecondary</item>
+        <item name="buttonBarNeutralButtonStyle">@style/OpticDialogSecondary</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="colorPrimary">@color/optical_blue</item>
+        <item name="colorSurfaceContainerHigh">@color/white</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/subtle_ink</item>
+    </style>
+    <style name="OpticDialogWarningTheme" parent="OpticDialogTheme">
+        <item name="buttonBarPositiveButtonStyle">@style/OpticDialogWarning</item>
+    </style>
+    <style name="OpticDialogTitle" parent="MaterialAlertDialog.Material3.Title.Text">
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textSize">20sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:letterSpacing">0</item>
+    </style>
+    <style name="OpticDialogBody" parent="MaterialAlertDialog.Material3.Body.Text">
+        <item name="android:textColor">@color/subtle_ink</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:lineSpacingExtra">4dp</item>
+    </style>
+    <style name="OpticDialogPrimary" parent="OpticAction">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:minWidth">84dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingHorizontal">20dp</item>
+        <item name="android:textSize">15sp</item>
+        <item name="cornerRadius">14dp</item>
+    </style>
+    <style name="OpticDialogWarning" parent="OpticDialogPrimary">
+        <item name="backgroundTint">@color/critical</item>
+    </style>
+    <style name="OpticDialogSecondary" parent="OpticLink">
+        <item name="android:textColor">@color/subtle_ink</item>
+        <item name="android:paddingHorizontal">15dp</item>
+    </style>
+    <style name="OpticDialogScroll">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:overScrollMode">ifContentScrolls</item>
+        <item name="android:scrollbarStyle">insideInset</item>
+    </style>
+    <style name="OpticDialogContent">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+        <item name="android:paddingHorizontal">22dp</item>
+        <item name="android:paddingTop">16dp</item>
+        <item name="android:paddingBottom">4dp</item>
+    </style>
+    <style name="OpticPanelContent" parent="OpticDialogContent">
+        <item name="android:paddingTop">@dimen/dialog_vertical_padding</item>
+        <item name="android:paddingBottom">@dimen/dialog_vertical_padding</item>
+    </style>
+    <dimen name="dialog_vertical_padding">14dp</dimen>
+    <dimen name="dialog_captcha_image">70dp</dimen>
+    <style name="OpticPanelScroll" parent="OpticDialogScroll">
+        <item name="android:layout_weight">1</item>
+        <item name="android:scrollbarStyle">insideOverlay</item>
+    </style>
+    <style name="OpticPanelFields" parent="">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="OpticPanelActions" parent="OpticPanelFields">
+        <item name="android:orientation">horizontal</item>
+        <item name="android:layout_marginTop">16dp</item>
+        <item name="android:gravity">center_vertical</item>
+    </style>
+    <style name="OpticPanelPositive" parent="OpticAction">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:paddingHorizontal">10dp</item>
+    </style>
+    <style name="OpticPanelNegative" parent="OpticDialogSecondary">
+        <item name="android:minWidth">76dp</item>
+        <item name="android:layout_marginEnd">10dp</item>
+    </style>
+    <style name="OpticPanelTitle" parent="OpticHeading">
+        <item name="android:textSize">21sp</item>
+        <item name="android:accessibilityHeading">true</item>
+    </style>
+    <style name="OpticPanelBody" parent="OpticLabel">
+        <item name="android:textSize">15sp</item>
+        <item name="android:lineSpacingExtra">4dp</item>
+        <item name="android:layout_marginTop">10dp</item>
+    </style>
+    <style name="OpticFieldTitle" parent="OpticHeading">
+        <item name="android:textSize">14sp</item>
+        <item name="android:layout_marginBottom">6dp</item>
+    </style>
+    <style name="OpticFieldError" parent="OpticLabel">
+        <item name="android:textColor">@color/critical</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:layout_marginTop">6dp</item>
+        <item name="android:visibility">gone</item>
+        <item name="android:accessibilityLiveRegion">polite</item>
+    </style>
+
+    <string name="dialog_acknowledge">知道了</string>
+    <string name="dialog_device_name">仪器名称</string>
+    <string name="dialog_device_hint">输入 1 至 20 个字符</string>
+    <string name="dialog_sample_name">样品名称或编号</string>
+    <string name="dialog_sample_hint">输入样品名称或编号</string>
+    <string name="dialog_remove_device">移除仪器</string>
+    <string name="dialog_prediction_method">选择预测方式</string>
+    <string name="dialog_server">服务器预测</string>
+    <string name="dialog_local_hint">离线，可追加测点</string>
+    <string name="dialog_server_hint">上传本条光谱</string>
+    <string name="dialog_sample_choice">本次测量属于哪块面料？</string>
+    <string name="dialog_same_sample">同一样品</string>
+    <string name="dialog_new_sample">新样品</string>
+    <string name="dialog_add_hint">追加第 %1$d 个测点</string>
+    <string name="dialog_replace_hint">替换草稿，保留已存记录</string>
+    <string name="dialog_update_reference">确认更新参比</string>
+    <string name="dialog_reference_warning">参比会影响测量准确性</string>
+    <string name="dialog_no_connection">未能连接仪器</string>
+    <string name="dialog_exit_scan">返回仪器页</string>
+    <string name="dialog_check_step">连接检查 · %1$d / %2$d</string>
+    <string name="dialog_previous">上一步</string>
+    <string name="dialog_next">下一项</string>
+    <string name="dialog_fiber_count">已选 %1$d / 5 种</string>
+    <string name="dialog_auto">自动识别</string>
+    <string name="dialog_fiber_manual">指定全部组分</string>
+    <string name="dialog_fiber_hint">已知全部纤维时才指定，否则请用自动识别。</string>
+    <string name="dialog_history_title">本机筛查记录</string>
+    <string name="dialog_history_detail">%1$s · %2$d 个测点</string>
+    <string name="dialog_captcha">图形验证</string>
+    <string name="dialog_captcha_refresh">点按图片换一张</string>
+    <string name="dialog_captcha_load">正在加载验证码</string>
+    <string name="dialog_captcha_retry">加载失败，点按重试</string>
+    <string name="dialog_qr">扫描机身授权码</string>
+    <string name="dialog_saved_result">结果已保存</string>
+</resources>

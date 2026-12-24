@@ -1,14 +1,16 @@
 package com.gttcgf.nanoscan;
 
 import android.os.Bundle;
-import android.text.method.ScrollingMovementMethod;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.Window;
 
 import androidx.annotation.NonNull;
-import androidx.fragment.app.DialogFragment;
+import com.gttcgf.nanoscan.ui.OpticPanelFragment;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
+import java.util.Locale;
 import androidx.fragment.app.Fragment;
 import androidx.viewpager2.adapter.FragmentStateAdapter;
 
@@ -21,7 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 
 /** Four original curves for capture-only and server-prediction records. */
-public class SpectralPreviewDialogFragment extends DialogFragment {
+public class SpectralPreviewDialogFragment extends OpticPanelFragment {
     private TabLayoutMediator tabs;
     private FragmentSpectralPreviewBinding binding;
 
@@ -34,7 +36,9 @@ public class SpectralPreviewDialogFragment extends DialogFragment {
     @Override public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup parent, Bundle saved) {
         binding = FragmentSpectralPreviewBinding.inflate(inflater, parent, false);
         binding.btnButtonCancel.setOnClickListener(v -> dismiss());
-        binding.tvPreviewResult.setMovementMethod(new ScrollingMovementMethod());
+        float density = getResources().getDisplayMetrics().density;
+        int chartDp = Math.min(410, Math.max(204, getResources().getConfiguration().screenHeightDp / 2));
+        binding.vpSpectralChartPages.getLayoutParams().height = Math.round(chartDp * density);
         Bundle args = requireArguments();
         NirSpectralData data = SpectralDataUtils.readNirSpectralDataFromFile(requireContext(),
                 args.getString("userPhoneNumber", ""), args.getString("fileName", ""));
@@ -47,10 +51,10 @@ public class SpectralPreviewDialogFragment extends DialogFragment {
         }
         if (data.getCaptureName() != null) {
             binding.tvPreviewResult.setText(getString(R.string.library_capture_preview,
-                    data.getCaptureName(), data.getDateTime()));
+                    data.getCaptureName(), displayTime(data.getDateTime())));
         } else {
             binding.tvPreviewResult.setText(getString(R.string.spectrum_predict_result_preview,
-                    data.getDateTime(), data.getPredictResultsDescription()));
+                    displayTime(data.getDateTime()), data.getPredictResultsDescription()));
         }
         int[] labels = { R.string.tab_absorbance, R.string.tab_reflectance,
                 R.string.tab_intensity, R.string.tab_Reference };
@@ -69,13 +73,14 @@ public class SpectralPreviewDialogFragment extends DialogFragment {
         return binding.getRoot();
     }
 
-    @Override public void onStart() {
-        super.onStart();
-        Window window = requireDialog().getWindow();
-        if (window == null) return;
-        window.setBackgroundDrawableResource(R.drawable.rounded_rectangle);
-        android.util.DisplayMetrics metrics = getResources().getDisplayMetrics();
-        window.setLayout((int) (metrics.widthPixels * .94), (int) (metrics.heightPixels * .76));
+    private static String displayTime(String value) {
+        if (value == null) return "—";
+        try {
+            return LocalDateTime.parse(value, DateTimeFormatter.ofPattern("uuuuMMdd_HHmmss", Locale.ROOT))
+                    .format(DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm:ss", Locale.ROOT));
+        } catch (DateTimeParseException otherFormat) {
+            return value;
+        }
     }
 
     @Override public void onDestroyView() {

@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="plot_wavelength">波长 · nm</string>
+    <string name="plot_absorbance">吸光度 · AU</string>
+    <string name="plot_reflectance">反射率 · 比值</string>
+    <string name="plot_description">%1$s，%2$d 个采样点</string>
     <string name="library_search">检索光谱</string>
     <string name="library_preview">光谱预览</string>
     <string name="library_capture_preview">%1$s\n仅采集光谱 · %2$s</string>

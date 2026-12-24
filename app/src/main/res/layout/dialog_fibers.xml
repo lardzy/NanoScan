@@ -1,0 +1,40 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/OpticDialogContent"
+    android:paddingTop="4dp">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical">
+        <TextView
+            android:id="@+id/fiber_count"
+            style="@style/OpticLabel"
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:accessibilityLiveRegion="polite" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/recognize"
+            style="@style/OpticLink"
+            android:text="@string/dialog_auto" />
+    </LinearLayout>
+
+    <ScrollView style="@style/OpticDialogScroll">
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+            <com.google.android.material.chip.ChipGroup
+                android:id="@+id/fibers"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                app:singleSelection="false"
+                app:chipSpacingHorizontal="7dp"
+                app:chipSpacingVertical="0dp" />
+            <TextView
+                style="@style/OpticLabel"
+                android:layout_marginTop="8dp"
+                android:text="@string/dialog_fiber_hint" />
+        </LinearLayout>
+    </ScrollView>
+</LinearLayout>

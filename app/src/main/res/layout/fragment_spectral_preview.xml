@@ -1,53 +1,53 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:orientation="vertical"
-    android:paddingHorizontal="12dp"
-    android:paddingVertical="10dp">
-
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:gravity="center_vertical">
-        <TextView
-            style="@style/LibraryHeading"
-            android:layout_width="0dp"
-            android:layout_weight="1"
-            android:paddingStart="8dp"
-            android:text="@string/library_preview" />
-        <com.google.android.material.button.MaterialButton
-            android:id="@+id/btn_button_cancel"
-            style="@style/LibraryAction"
-            android:text="@string/back" />
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/tv_preview_result"
-        style="@style/LibraryText"
-        android:layout_width="match_parent"
-        android:paddingHorizontal="8dp"
-        android:paddingVertical="6dp"
-        android:lineSpacingExtra="3dp"
-        android:maxLines="4"
-        android:scrollbars="vertical" />
-
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/spectral_tabLayout"
+<ScrollView style="@style/OpticDialogScroll" xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@android:color/transparent"
-        app:tabGravity="start"
-        app:tabIndicatorColor="#2869D3"
-        app:tabMode="scrollable"
-        app:tabPaddingStart="10dp"
-        app:tabPaddingEnd="10dp"
-        app:tabMinWidth="60dp"
-        app:tabSelectedTextColor="#185AC4"
-        app:tabTextColor="#53657D" />
+        android:orientation="vertical"
+        android:paddingHorizontal="12dp"
+        android:paddingVertical="10dp">
 
-    <androidx.viewpager2.widget.ViewPager2
-        android:id="@+id/vp_spectral_chart_pages"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1" />
-</LinearLayout>
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:gravity="center_vertical">
+            <TextView
+                style="@style/OpticHeading"
+                android:layout_width="0dp"
+                android:layout_weight="1"
+                android:paddingStart="8dp"
+                android:text="@string/library_preview" />
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btn_button_cancel"
+                style="@style/OpticLink"
+                android:text="@string/back" />
+        </LinearLayout>
+
+        <TextView
+            android:id="@+id/tv_preview_result"
+            style="@style/OpticLabel"
+            android:layout_width="match_parent"
+            android:paddingHorizontal="8dp"
+            android:paddingVertical="6dp"
+            android:lineSpacingExtra="3dp"
+            android:textIsSelectable="true" />
+
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/spectral_tabLayout"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            app:tabGravity="fill"
+            app:tabIndicatorColor="@color/optical_blue"
+            app:tabMode="fixed"
+            app:tabPaddingStart="2dp"
+            app:tabPaddingEnd="2dp"
+            app:tabMinWidth="0dp"
+            app:tabSelectedTextColor="@color/optical_blue"
+            app:tabTextColor="@color/subtle_ink" />
+
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/vp_spectral_chart_pages"
+            android:layout_width="match_parent"
+            android:layout_height="300dp" />
+    </LinearLayout>
+</ScrollView>

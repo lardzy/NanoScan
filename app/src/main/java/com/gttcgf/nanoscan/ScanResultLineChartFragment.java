@@ -1,19 +1,15 @@
 package com.gttcgf.nanoscan;
 
-import android.content.Context;
-import android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
-import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
-import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 
-import com.github.mikephil.charting.animation.Easing;
 import com.github.mikephil.charting.charts.LineChart;
 import com.github.mikephil.charting.components.XAxis;
 import com.github.mikephil.charting.components.YAxis;
@@ -21,132 +17,107 @@ import com.github.mikephil.charting.data.Entry;
 import com.github.mikephil.charting.data.LineData;
 import com.github.mikephil.charting.data.LineDataSet;
 import com.github.mikephil.charting.formatter.ValueFormatter;
+import com.gttcgf.nanoscan.databinding.ScanResultLineChartBinding;
 
 import java.util.ArrayList;
-import java.util.List;
+import java.util.Locale;
 
-public class ScanResultLineChartFragment extends Fragment {
-    private static final String TAG = "ScanResultLineChartFrag";
-    private static final String ARG_CHART_TYPE = "chart_type";
-    private static final String ARG_DATA = "data";
-    private int CHART_TYPE;
-    public static final int CHART_ABSORBANCE = 0;  // 吸光度
-    public static final int CHART_REFLECTANCE = 1;  // 反射率
-    public static final int CHART_INTENSITY = 2;  // 光强度
-    public static final int CHART_REFERENCE = 3;  // 参比
-    private String tabText = "";
+/** The live scan and saved-spectrum preview both display the original measured points. */
+public final class ScanResultLineChartFragment extends Fragment {
+    public static final int CHART_ABSORBANCE = 0;
+    public static final int CHART_REFLECTANCE = 1;
+    public static final int CHART_INTENSITY = 2;
+    public static final int CHART_REFERENCE = 3;
+    private static final int[] LABELS = {R.string.plot_absorbance, R.string.plot_reflectance,
+            R.string.tab_intensity, R.string.tab_Reference};
+    private static final int[] COLORS = {0xff2457ce, 0xff087c80, 0xff6944c9, 0xffaa5b20};
+    private static final String TYPE = "chart_type", DATA = "data";
+    private LineChart chart;
 
-
-    private final List<Entry> chartData = new ArrayList<>();
-    private LineChart lineChart;
-    private LineData lineData;
-    private LineDataSet lineDataSet;
-
-    public static ScanResultLineChartFragment newInstance(int CHART_TYPE, ArrayList<Entry> data) {
-        ScanResultLineChartFragment scanResultLineChartFragment = new ScanResultLineChartFragment();
+    public static ScanResultLineChartFragment newInstance(int type, ArrayList<Entry> values) {
         Bundle args = new Bundle();
-        args.putInt(ARG_CHART_TYPE, CHART_TYPE);
-        args.putSerializable(ARG_DATA, data);
-        scanResultLineChartFragment.setArguments(args);
-
-        return scanResultLineChartFragment;
+        args.putInt(TYPE, type);
+        args.putParcelableArrayList(DATA, new ArrayList<>(values));
+        ScanResultLineChartFragment fragment = new ScanResultLineChartFragment();
+        fragment.setArguments(args);
+        return fragment;
     }
 
-    @Override
-    public void onCreate(@Nullable Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        if (getArguments() != null) {
-            Log.d(TAG, "ScanResultLineChartFragment onCreate called.");
-            this.CHART_TYPE = getArguments().getInt(ARG_CHART_TYPE);
-            this.chartData.clear();
-            this.chartData.addAll((List<Entry>) getArguments().getSerializable(ARG_DATA));
+    @Override public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                                       @Nullable Bundle saved) {
+        ScanResultLineChartBinding ui = ScanResultLineChartBinding.inflate(inflater, container, false);
+        int type = requireArguments().getInt(TYPE);
+        ui.chartQuantity.setText(LABELS[type]);
+        ui.chartQuantity.setTextColor(COLORS[type]);
+        chart = ui.lcChart;
+        chart.setNoDataText(getString(R.string.chart_no_data_text));
+        chart.getDescription().setEnabled(false);
+        chart.getLegend().setEnabled(false);
+        chart.getAxisRight().setEnabled(false);
+        chart.setDrawGridBackground(false);
+        chart.setPinchZoom(true);
+        chart.setHighlightPerTapEnabled(false);
+        chart.setHighlightPerDragEnabled(false);
+        chart.setExtraOffsets(6, 4, 8, 8);
+        int axis = requireContext().getColor(R.color.subtle_ink);
+        int line = requireContext().getColor(R.color.faint_line);
+        YAxis vertical = chart.getAxisLeft();
+        vertical.setDrawAxisLine(false);
+        vertical.setTextColor(axis);
+        vertical.setTextSize(11);
+        vertical.setGridColor(line);
+        vertical.setLabelCount(5, false);
+        XAxis horizontal = chart.getXAxis();
+        horizontal.setPosition(XAxis.XAxisPosition.BOTTOM);
+        horizontal.setDrawGridLines(false);
+        horizontal.setAxisLineColor(line);
+        horizontal.setTextColor(axis);
+        horizontal.setTextSize(11);
+        horizontal.setLabelCount(4, false);
+        horizontal.setAvoidFirstLastClipping(true);
+        horizontal.setValueFormatter(new ValueFormatter() {
+            @Override public String getFormattedValue(float value) {
+                return String.format(Locale.ROOT, "%.0f", value);
+            }
+        });
+        horizontal.setGranularity(1f);
+        display();
+        return ui.getRoot();
+    }
+
+    public void updateChart(ArrayList<Entry> points) {
+        // ViewPager may create a tab only after a later scan. Keep its snapshot independent
+        // of the mutable SDK buffers and of the previous chart instance.
+        requireArguments().putParcelableArrayList(DATA, new ArrayList<>(points));
+        display();
+    }
+
+    private void display() {
+        if (chart == null) return;
+        ArrayList<Entry> points = requireArguments().getParcelableArrayList(DATA);
+        if (points == null || points.isEmpty()) {
+            chart.clear();
+            return;
         }
+        int type = requireArguments().getInt(TYPE);
+        int color = COLORS[type];
+        LineDataSet series = new LineDataSet(points, getString(LABELS[type]));
+        series.setMode(LineDataSet.Mode.LINEAR);
+        series.setColor(color);
+        series.setLineWidth(1.7f);
+        series.setDrawCircles(false);
+        series.setDrawValues(false);
+        series.setDrawIcons(false);
+        series.setDrawFilled(true);
+        series.setFillDrawable(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{(color & 0x00ffffff) | 0x32000000, color & 0x00ffffff}));
+        chart.setContentDescription(getString(R.string.plot_description, getString(LABELS[type]), points.size()));
+        chart.setData(new LineData(series));
+        chart.invalidate();
     }
 
-    @Nullable
-    @Override
-    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container, @Nullable Bundle savedInstanceState) {
-        View view = inflater.inflate(R.layout.scan_result_line_chart, container, false);
-        lineChart = view.findViewById(R.id.lc_chart);
-        // 初始化图表
-        setupChart();
-        return view;
-    }
-
-    // 初始化图表
-    private void setupChart() {
-        lineDataSet = new LineDataSet(chartData, getTabText());
-        lineData = new LineData(lineDataSet);
-        lineChart.setNoDataText("当前无数据");
-        lineChart.getXAxis().setPosition(XAxis.XAxisPosition.BOTTOM);
-        lineChart.getAxisRight().setEnabled(false);
-        lineChart.setDrawGridBackground(false);  // 背景网格不显示
-        lineChart.setPinchZoom(true);  // 开启双指放大（按比例放大）
-        lineChart.getDescription().setText("");  // 不显示右下角描述
-        lineChart.setHighlightPerTapEnabled(false);
-        lineChart.setHighlightPerDragEnabled(false);
-        Context context = getContext();
-        if (context != null) {
-            Drawable drawable = ContextCompat.getDrawable(context, R.drawable.fade_blue);
-            lineDataSet.setDrawFilled(true);
-            lineDataSet.setFillDrawable(drawable);
-        }
-        // 不显示数据点顶端的小圆点
-        lineDataSet.setDrawIcons(false); // 不显示端点的icon
-        lineDataSet.setDrawCircles(false); // 显示顶点圆圈
-        lineDataSet.setDrawCircleHole(true); // 空心还是实心
-        lineDataSet.setDrawValues(false);  // 不显示具体数值
-
-        YAxis yAxisLeft = lineChart.getAxisLeft();
-        yAxisLeft.setDrawGridLines(false);
-        XAxis xAxis = lineChart.getXAxis();
-        xAxis.setDrawGridLines(false);
-
-        lineChart.animateXY(1000, 1000, Easing.EaseInOutCubic);
-        // 当数据表为空时，显示提示文字
-        if (chartData.isEmpty()) {
-            lineChart.clear();
-            lineChart.invalidate(); // 刷新图表以显示提示文本
-        } else {
-            lineChart.setData(lineData);
-            lineChart.invalidate();
-        }
-    }
-    // 更新光谱数据
-    public void updateChart(ArrayList<Entry> newData) {
-        chartData.clear();
-        chartData.addAll(newData);
-        // 如果当前Fragment没有被isAdded()到activity中，可能会空指针异常。
-        if (lineDataSet != null && lineData != null) {
-            lineChart.setData(lineData);  // 当表格初始化时由于数据为空，未设置lineData，于此处更新时设置
-            lineDataSet.notifyDataSetChanged();
-            lineData.notifyDataChanged();
-            lineChart.notifyDataSetChanged();
-
-            lineChart.animateXY(1000, 1000, Easing.EaseInOutCubic);
-            lineChart.invalidate(); // 刷新图表数据
-        }
-    }
-
-    public String getTabText() {
-        switch (CHART_TYPE) {
-            case CHART_ABSORBANCE:
-                tabText = "吸光度";
-                break;
-            case CHART_REFLECTANCE:
-                tabText = "反射率";
-                break;
-            case CHART_INTENSITY:
-                tabText = "光强度";
-                break;
-            case CHART_REFERENCE:
-                tabText = "参比";
-                break;
-        }
-        return tabText;
-    }
-
-    public int getCHART_TYPE() {
-        return CHART_TYPE;
+    @Override public void onDestroyView() {
+        chart = null;
+        super.onDestroyView();
     }
 }

@@ -3,9 +3,15 @@ package com.gttcgf.nanoscan.screening;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
-import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.view.View;
+import android.os.Bundle;
+import android.os.SystemClock;
+import android.widget.EditText;
+import androidx.annotation.RequiresApi;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.test.filters.SdkSuppress;
+import androidx.viewpager2.widget.ViewPager2;
 import android.widget.TextView;
 
 import androidx.fragment.app.DialogFragment;
@@ -23,6 +29,10 @@ import com.ISCSDK.ISCNIRScanSDK;
 import com.gttcgf.nanoscan.DeviceItem;
 import com.gttcgf.nanoscan.GeneralMessageDialogFragment;
 import com.gttcgf.nanoscan.R;
+import com.gttcgf.nanoscan.SpectralPreviewDialogFragment;
+import com.gttcgf.nanoscan.data.repository.SpectralRepository;
+import java.util.Collections;
+import java.util.List;
 import com.gttcgf.nanoscan.ScanViewActivity;
 import com.gttcgf.nanoscan.r210.R210Scan;
 import com.gttcgf.nanoscan.sdk.ScanSdkRepository;
@@ -31,8 +41,6 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import java.io.File;
-import java.io.FileOutputStream;
-import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
@@ -40,6 +48,7 @@ import java.util.ArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
+import static com.gttcgf.nanoscan.VisualChecks.*;
 import static org.junit.Assert.*;
 
 /** Exercises the actual scan activity on an isolated emulator. Only the BLE transport is simulated. */
@@ -50,10 +59,6 @@ public final class CaptureFlowTest {
     private final MonitoringInstrumentation runner =
             (MonitoringInstrumentation) InstrumentationRegistry.getInstrumentation();
     private final Context context = runner.getTargetContext();
-
-    private static boolean captureLayout() {
-        return "true".equals(InstrumentationRegistry.getArguments().getString("captureLayout"));
-    }
 
     private static final class Transport extends ScanSdkRepository {
         private final LocalBroadcastManager broadcasts;
@@ -141,14 +146,19 @@ public final class CaptureFlowTest {
     }
 
     @Test public void twoScansThroughBroadcastsAndExplicitAppend() throws Exception {
-        verifyPair(false);
+        verifyPair(false, false);
     }
 
     @Test public void lateStatusCannotAddAnUnverifiedPointAndRetryWorks() throws Exception {
-        verifyPair(true);
+        verifyPair(true, false);
     }
 
-    private void verifyPair(boolean interrupt) throws Exception {
+    @Test @SdkSuppress(minSdkVersion = 29)
+    public void routeChoicesReferenceCancellationRawSaveAndPreview() throws Exception {
+        verifyPair(false, true);
+    }
+
+    private void verifyPair(boolean interrupt, boolean controls) throws Exception {
         ISCNIRScanSDK.ScanResults[] data = new ISCNIRScanSDK.ScanResults[3];
         for (int i = 0; i < 2; i++) {
             try (InputStream in = context.getAssets().open("r210/examples/column-0" + (i + 1) + ".csv")) {
@@ -168,6 +178,10 @@ public final class CaptureFlowTest {
                 new DeviceItem("test", 0, "NIR-R210", "NIR-R210", "00:00:00:00:00:01", ""));
         try (ActivityScenario<ScanViewActivity> scenario = ActivityScenario.launch(launch)) {
             connect(scenario, fake);
+            if (controls) {
+                verifyControls(scenario, fake);
+                return;
+            }
             scan(scenario, 1);
             reportView(scenario, "52.7%", false);
             reportView(scenario, "追加测点", true);
@@ -182,6 +196,127 @@ public final class CaptureFlowTest {
         } finally {
             runner.useDefaultInterceptingActivityFactory();
         }
+    }
+
+    private static void selectMode(ScanViewActivity host, int index) {
+        RecyclerView modes = host.findViewById(R.id.rv_function_list);
+        assertTrue(modes.findViewHolderForAdapterPosition(index).itemView.performClick());
+    }
+
+    @RequiresApi(29)
+    private void verifyControls(ActivityScenario<ScanViewActivity> scenario, Transport fake) throws Exception {
+        scenario.onActivity(host -> host.findViewById(R.id.screening_route).performClick());
+        screenshot("route");
+        scenario.onActivity(host -> assertTrue(window(R.id.second).performClick()));
+        runner.waitForIdleSync();
+        scenario.onActivity(host -> {
+            assertEquals(host.getString(R.string.screening_online),
+                    ((TextView) host.findViewById(R.id.screening_route)).getText().toString());
+            host.findViewById(R.id.screening_route).performClick();
+        });
+        runner.waitForIdleSync();
+        scenario.onActivity(host -> assertTrue(window(R.id.first).performClick()));
+        runner.waitForIdleSync();
+        scenario.onActivity(host -> {
+            selectMode(host, 2);
+            assertEquals(host.getString(R.string.scan_ref_mode),
+                    ((TextView) host.findViewById(R.id.start_scan_button)).getText().toString());
+            host.findViewById(R.id.start_scan_button).performClick();
+        });
+        screenshot("reference");
+        scenario.onActivity(host -> window(R.id.button_cancel).performClick());
+        runner.waitForIdleSync();
+        assertEquals(0, fake.count);
+        scenario.onActivity(host -> selectMode(host, 0));
+        scan(scenario, 1);
+        screenshot("one-point");
+        scenario.onActivity(host -> ((DialogFragment) host.getSupportFragmentManager()
+                .findFragmentByTag("r210.screen")).dismissNow());
+        runner.waitForIdleSync();
+        scenario.onActivity(host -> host.findViewById(R.id.start_scan_button).performClick());
+        screenshot("sample-choice");
+        scenario.onActivity(host -> window(android.R.id.button2).performClick());
+        runner.waitForIdleSync();
+        assertEquals(1, fake.count);
+        verifyRawSave(scenario);
+        assertEquals(2, fake.count);
+    }
+
+    @RequiresApi(29)
+    private void verifyRawSave(ActivityScenario<ScanViewActivity> scenario) throws Exception {
+        String account = "test-nanoscan-" + System.nanoTime();
+        DeviceItem device = new DeviceItem(account, 0, "NIR-R210", "NIR-R210", "00:00:00:00:00:01", "");
+        SpectralRepository repository = new SpectralRepository(context);
+        try {
+            scenario.onActivity(host -> {
+                try {
+                    Field profile = ScanViewActivity.class.getDeclaredField("userPhoneNumber");
+                    profile.setAccessible(true);
+                    profile.set(host, account);
+                } catch (ReflectiveOperationException e) { throw new AssertionError(e); }
+                selectMode(host, 1);
+                host.findViewById(R.id.start_scan_button).performClick();
+            });
+            awaitView(scenario, R.id.save_capture, null);
+            screenshot("measured");
+            scenario.onActivity(host -> {
+                assertFalse(host.findViewById(R.id.motion_panel).isShown());
+                assertTrue(host.findViewById(R.id.scan_charts).isShown());
+                assertTrue(host.findViewById(R.id.save_capture).performClick());
+            });
+            runner.waitForIdleSync();
+            scenario.onActivity(host -> {
+                EditText name = window(R.id.sample_name);
+                name.setText("   ");
+                window(android.R.id.button1).performClick();
+                assertTrue(window(R.id.input_error).isShown());
+                name.setText("面料 A-210 · 反面");
+            });
+            screenshot("name");
+            scenario.onActivity(host -> window(android.R.id.button1).performClick());
+            awaitView(scenario, R.id.save_capture, context.getString(R.string.capture_saved));
+            List<SpectrumRecord> rows = repository.records(account, device, Collections.singletonList(device));
+            assertEquals(1, rows.size());
+            assertEquals(1, SpectrumRecord.filter(rows, SpectrumRecord.Scope.CURRENT, "A-210 反面").size());
+            assertFalse(rows.get(0).isQuick());
+            Bundle args = new Bundle();
+            args.putString("fileName", rows.get(0).legacyFile);
+            args.putString("userPhoneNumber", account);
+            scenario.onActivity(host -> SpectralPreviewDialogFragment.newInstance(args)
+                    .showNow(host.getSupportFragmentManager(), "preview"));
+            runner.waitForIdleSync();
+            screenshot("preview");
+            for (int page = 0; page < 4; page++) {
+                int target = page;
+                scenario.onActivity(host -> {
+                    ViewPager2 pager = window(R.id.vp_spectral_chart_pages);
+                    assertEquals(4, pager.getAdapter().getItemCount());
+                    pager.setCurrentItem(target, false);
+                    assertEquals(target, pager.getCurrentItem());
+                });
+                runner.waitForIdleSync();
+            }
+            scenario.onActivity(host -> window(R.id.btn_button_cancel).performClick());
+        } finally {
+            for (SpectrumRecord row : repository.records(account, device, Collections.singletonList(device))) {
+                repository.deleteSpectralRecord(account, row);
+            }
+            context.deleteFile(context.getString(R.string.file_userSpectralFileMap, account, device.getDeviceMac()));
+            new File(context.getFilesDir(), account).delete();
+        }
+    }
+
+    private void awaitView(ActivityScenario<ScanViewActivity> scenario, int id, String expected) {
+        long limit = SystemClock.uptimeMillis() + 12000;
+        boolean[] ready = {false};
+        while (!ready[0] && SystemClock.uptimeMillis() < limit) {
+            scenario.onActivity(host -> {
+                TextView text = host.findViewById(id);
+                ready[0] = text.isShown() && (expected == null || expected.contentEquals(text.getText()));
+            });
+            if (!ready[0]) SystemClock.sleep(40);
+        }
+        assertTrue("Expected scan action did not become available", ready[0]);
     }
 
     private void connect(ActivityScenario<ScanViewActivity> scenario, Transport fake) throws Exception {
@@ -256,18 +391,6 @@ public final class CaptureFlowTest {
         });
         runner.waitForIdleSync();
         screenshot("ready");
-    }
-
-    private void screenshot(String state) throws IOException {
-        if (!captureLayout()) return;
-        // Let the window transition finish before taking the optional visual evidence.
-        android.os.SystemClock.sleep(700);
-        Bitmap screen = runner.getUiAutomation().takeScreenshot();
-        try (FileOutputStream out = new FileOutputStream(new File(context.getCacheDir(), state + ".png"))) {
-            assertTrue(screen.compress(Bitmap.CompressFormat.PNG, 100, out));
-        } finally {
-            screen.recycle();
-        }
     }
 
     private void verifyTimedOutAppend(ActivityScenario<ScanViewActivity> scenario, Transport fake) throws Exception {

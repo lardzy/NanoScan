@@ -1,0 +1,24 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/OpticDialogScroll">
+    <LinearLayout style="@style/OpticDialogContent">
+        <TextView
+            style="@style/OpticFieldTitle"
+            android:labelFor="@+id/sample_name"
+            android:text="@string/dialog_sample_name" />
+        <EditText
+            android:id="@+id/sample_name"
+            style="@style/OpticInput"
+            android:hint="@string/dialog_sample_hint"
+            android:imeOptions="actionDone"
+            android:inputType="text"
+            android:maxLength="64"
+            android:selectAllOnFocus="true" />
+        <TextView
+            android:id="@+id/input_error"
+            style="@style/OpticFieldError" />
+        <TextView
+            android:id="@+id/sample_detail"
+            style="@style/OpticLabel"
+            android:layout_marginTop="12dp" />
+    </LinearLayout>
+</ScrollView>

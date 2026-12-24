@@ -19,7 +19,7 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
-import androidx.appcompat.app.AlertDialog;
+import com.gttcgf.nanoscan.ui.OpticDialogs;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
@@ -72,6 +72,12 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         context = this;
         // 初始化组件
         initialComponent();
+        getSupportFragmentManager().setFragmentResultListener(VerificationCodeDialogFragment.RESULT,
+                this, (key, result) -> {
+                    String code = result.getString("code");
+                    if (code == null) enableAllComponents();
+                    else submitCaptcha(code);
+                });
         // 初始化用户数据
         initializeData();
 
@@ -336,80 +342,68 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         setComponentsEnabled(true);
     }
 
+    private void submitCaptcha(String code) {
+        captchaCode = code;
+        try {
+            // 在服务器校验登录信息
+            serverVerification(new ServerLoginVerificationCallback() {
+                @Override
+                public void onSuccess() {
+                    Log.d(TAG, "登录界面-用户登录成功！");
+                    userSessionRepository.disableDeveloperBypass();
+                    // 登录成功，保存账号密码token，跳转到主页面
+                    SharedPreferences sharedPreferences = context.getSharedPreferences("default", Context.MODE_PRIVATE);
+                    SharedPreferences.Editor edit = sharedPreferences.edit();
+
+                    edit.putString(getString(R.string.pref_user_phone_number), phone_number.getText().toString());
+                    edit.putString(getString(R.string.pref_user_password), password.getText().toString());
+                    edit.putString(getString(R.string.pref_user_token), pref_user_token);
+                    edit.putString(getString(R.string.pref_user_ipAddress), pref_user_ipAddress);
+                    edit.apply();
+                    userLoggedIn = true;
+                    Log.d(TAG, "登录界面-用户数据phone_number、password、pref_user_token、pref_user_ipAddress已经保存至SharedPreferences。");
+
+                    Intent i;
+                    // todo:后续修改为当用户设备列表为空时，才直接跳转到设备添加界面，否则跳转到主界面。
+                    if (isFirstTimeUse) {
+                        Log.d(TAG, "登录界面-用户是第一次使用，跳转到IntroGuideActivity。");
+                        i = new Intent(LoginActivity.this, IntroGuideActivity.class);
+                    } else {
+                        Log.d(TAG, "登录界面-用户不是第一次使用，跳转到MainActivity。");
+                        i = new Intent(LoginActivity.this, MainActivity.class);
+                    }
+                    startActivity(i);
+                    finish();
+                }
+
+                @Override
+                public void onFailed(String msg) {
+                    runOnUiThread(new Runnable() {
+                        @Override
+                        public void run() {
+                            // todo:改为弹窗
+                            showResultDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR,
+                                    "登录失败", "验证码错误！\n详细信息：" + msg, false);
+                            enableAllComponents();
+                        }
+                    });
+                }
+            });
+        } catch (JSONException e) {
+            runOnUiThread(() -> enableAllComponents());
+            Toast.makeText(context, "本地信息异常，请重启软件后尝试！", Toast.LENGTH_LONG).show();
+            Log.e(TAG, "登录参数异常", e);
+        }
+    }
+
     // 处理点击事件
     @Override
     public void onClick(View view) {
         if (view.getId() == R.id.login_button) {
             if (checkLogin()) {  // 检查输入框格式信息。
                 disableAllComponents();  // 禁用所有组件
-                VerificationCodeDialogFragment verificationCodeDialogFragment = VerificationCodeDialogFragment.newInstance(
-                        phone_number.getText().toString(), new VerificationCodeDialogFragment.GetCaptchaCodeCallback() {
-                            @Override
-                            public void getCode(String code) {
-                                captchaCode = code;
-                                Log.d(TAG, "登录界面-用户已输入数字验证码：" + code);
-                                try {
-                                    // 在服务器校验登录信息
-                                    serverVerification(new ServerLoginVerificationCallback() {
-                                        @Override
-                                        public void onSuccess() {
-                                            Log.d(TAG, "登录界面-用户登录成功！");
-                                            userSessionRepository.disableDeveloperBypass();
-                                            // 登录成功，保存账号密码token，跳转到主页面
-                                            SharedPreferences sharedPreferences = context.getSharedPreferences("default", Context.MODE_PRIVATE);
-                                            SharedPreferences.Editor edit = sharedPreferences.edit();
-
-                                            edit.putString(getString(R.string.pref_user_phone_number), phone_number.getText().toString());
-                                            edit.putString(getString(R.string.pref_user_password), password.getText().toString());
-                                            edit.putString(getString(R.string.pref_user_token), pref_user_token);
-                                            edit.putString(getString(R.string.pref_user_ipAddress), pref_user_ipAddress);
-                                            edit.apply();
-                                            userLoggedIn = true;
-                                            Log.d(TAG, "登录界面-用户数据phone_number、password、pref_user_token、pref_user_ipAddress已经保存至SharedPreferences。");
-
-                                            Intent i;
-                                            // todo:后续修改为当用户设备列表为空时，才直接跳转到设备添加界面，否则跳转到主界面。
-                                            if (isFirstTimeUse) {
-                                                Log.d(TAG, "登录界面-用户是第一次使用，跳转到IntroGuideActivity。");
-                                                i = new Intent(LoginActivity.this, IntroGuideActivity.class);
-                                            } else {
-                                                Log.d(TAG, "登录界面-用户不是第一次使用，跳转到MainActivity。");
-                                                i = new Intent(LoginActivity.this, MainActivity.class);
-                                            }
-                                            startActivity(i);
-                                            finish();
-                                        }
-
-                                        @Override
-                                        public void onFailed(String msg) {
-                                            runOnUiThread(new Runnable() {
-                                                @Override
-                                                public void run() {
-                                                    // todo:改为弹窗
-                                                    showResultDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_ERROR,
-                                                            "登录失败", "验证码错误！\n详细信息：" + msg, false);
-                                                    enableAllComponents();
-                                                }
-                                            });
-                                        }
-                                    });
-                                } catch (JSONException e) {
-                                    runOnUiThread(() -> enableAllComponents());
-                                    Toast.makeText(context, "本地信息异常，请重启软件后尝试！", Toast.LENGTH_LONG).show();
-                                    throw new RuntimeException(e);
-                                }
-                            }
-
-                            @Override
-                            public void onDialogDismiss(boolean isDismissedWithResult) {
-                                if (!isDismissedWithResult) {
-                                    enableAllComponents();
-                                }
-                            }
-                        }
-                );
-                verificationCodeDialogFragment.show(getSupportFragmentManager(), "verificationCodeDialogFragment");
-
+                VerificationCodeDialogFragment.newInstance(phone_number.getText().toString())
+                        .show(getSupportFragmentManager(), "verificationCodeDialogFragment");
             }
         } else if (view.getId() == R.id.register) {
             // 跳转到注册页面
@@ -427,7 +421,7 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         if (!BuildConfig.ENABLE_DEV_LOGIN_BYPASS) {
             return;
         }
-        new AlertDialog.Builder(this)
+        OpticDialogs.alert(this)
                 .setTitle(R.string.developer_skip_login_title)
                 .setMessage(R.string.developer_skip_login_message)
                 .setNegativeButton(R.string.cancel, null)

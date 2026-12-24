@@ -1,106 +1,38 @@
-<?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:layout_marginStart="8dp"
-    android:layout_marginTop="8dp"
-    android:layout_marginEnd="8dp"
-    android:layout_marginBottom="8dp"
-    android:background="@drawable/rounded_rectangle">
-
-    <ImageView
-        android:id="@+id/iv_show_case"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="24dp"
-        android:src="@drawable/device_reference"
-        android:scaleType="fitCenter"
-        android:scaleX="0.7"
-        android:scaleY="0.7"
-        app:layout_constraintBottom_toTopOf="@id/ll_title"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <LinearLayout
-        android:id="@+id/ll_title"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="18dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        app:layout_constraintBottom_toTopOf="@+id/tv_describe"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <ImageView
-            android:id="@+id/iv_warning"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="18dp"
-            android:src="@drawable/baseline_warning_24"
-            app:tint="@color/red" />
-
-        <TextView
-            android:id="@+id/tv_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="16dp"
-            android:text="@string/confirm_update_local_reference_dialog_tile"
-            android:textColor="@color/main_color"
-            android:textSize="22sp"
-            android:textStyle="bold" />
-    </LinearLayout>
-
-    <TextView
-        android:id="@+id/tv_describe"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginStart="20dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="12dp"
-        android:alpha="1"
-        android:gravity="start"
-        android:text="@string/confirm_update_local_reference_dialog_content"
-        android:textColor="@color/gray"
-        android:textSize="16sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toTopOf="@+id/ll_buttons"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
-
-
-    <LinearLayout
-        android:id="@+id/ll_buttons"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="12dp"
-        android:gravity="end|center_vertical"
-        android:orientation="horizontal"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent">
-
-        <Button
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/OpticPanelContent">
+    <ScrollView style="@style/OpticPanelScroll">
+        <LinearLayout style="@style/OpticPanelFields">
+            <TextView
+                style="@style/OpticPanelTitle"
+                android:text="@string/confirm_update_local_reference_dialog_tile" />
+            <ImageView
+                android:id="@+id/iv_show_case"
+                android:layout_width="match_parent"
+                android:layout_height="@dimen/dialog_reference_image"
+                android:layout_marginTop="14dp"
+                android:padding="12dp"
+                android:importantForAccessibility="no"
+                android:background="@drawable/optic_input"
+                android:scaleType="fitCenter"
+                android:src="@drawable/device_reference" />
+            <TextView
+                style="@style/OpticPanelBody"
+                android:text="@string/confirm_update_local_reference_dialog_content" />
+            <TextView
+                style="@style/OpticLabel"
+                android:layout_marginTop="12dp"
+                android:textColor="@color/critical"
+                android:text="@string/dialog_reference_warning" />
+        </LinearLayout>
+    </ScrollView>
+    <LinearLayout style="@style/OpticPanelActions">
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/button_cancel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:backgroundTint="@color/accept_button"
+            style="@style/OpticPanelNegative"
             android:text="@string/cancel" />
-
-        <Button
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/button_confirm"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="8dp"
-            android:backgroundTint="@color/accept_button"
-            android:text="@string/button_continue" />
-
+            style="@style/OpticPanelPositive"
+            android:text="@string/dialog_update_reference" />
     </LinearLayout>
-</androidx.constraintlayout.widget.ConstraintLayout>
+</LinearLayout>
