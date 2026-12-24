@@ -17,6 +17,7 @@ import com.gttcgf.nanoscan.ui.state.MainUiState;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 public class MainViewModel extends AndroidViewModel {
     public static class MainAction {
@@ -55,6 +56,7 @@ public class MainViewModel extends AndroidViewModel {
     private final UserSessionRepository userSessionRepository;
     private final DeviceRepository deviceRepository;
     private List<DeviceItem> allDevices = new ArrayList<>();
+    private String query = "";
 
     public MainViewModel(@NonNull Application application) {
         super(application);
@@ -80,12 +82,12 @@ public class MainViewModel extends AndroidViewModel {
         uiState.postValue(new MainUiState(true, false, allDevices));
         if (userSessionRepository.isDeveloperBypassEnabled()) {
             LoginActivity.userLoggedIn = true;
-            uiState.postValue(new MainUiState(false, true, allDevices));
+            uiState.postValue(new MainUiState(false, true, filteredDevices()));
             return;
         }
         String loginToken = session.getToken();
         if (LoginActivity.userLoggedIn && !loginToken.isEmpty()) {
-            uiState.postValue(new MainUiState(false, true, allDevices));
+            uiState.postValue(new MainUiState(false, true, filteredDevices()));
             return;
         }
         if (!loginToken.isEmpty()) {
@@ -94,7 +96,7 @@ public class MainViewModel extends AndroidViewModel {
                 public void onSuccess(String data) {
                     userSessionRepository.setUserToken(data);
                     LoginActivity.userLoggedIn = true;
-                    uiState.postValue(new MainUiState(false, true, allDevices));
+                    uiState.postValue(new MainUiState(false, true, filteredDevices()));
                 }
 
                 @Override
@@ -112,18 +114,30 @@ public class MainViewModel extends AndroidViewModel {
         events.postValue(new UiEvent<>(new MainAction(MainAction.Type.OPEN_LOGIN, null, null)));
     }
 
-    public void filter(String query) {
-        if (query == null || query.trim().isEmpty()) {
-            uiState.postValue(new MainUiState(false, true, allDevices));
-            return;
+    public void filter(String text) {
+        query = text == null ? "" : text.trim().toLowerCase(Locale.ROOT);
+        MainUiState state = uiState.getValue();
+        if (state != null && state.isInteractionsEnabled()) {
+            uiState.setValue(new MainUiState(false, true, filteredDevices()));
         }
+    }
+
+    public boolean hasDevices() { return !allDevices.isEmpty(); }
+
+    private List<DeviceItem> filteredDevices() {
+        if (query.isEmpty()) return allDevices;
         List<DeviceItem> filtered = new ArrayList<>();
+        String address = query.replace(":", "").replace("-", "");
         for (DeviceItem item : allDevices) {
-            if (item.getDeviceName().toLowerCase().contains(query.toLowerCase())) {
+            String name = item.getDeviceName();
+            String mac = item.getDeviceMac();
+            if ((name != null && name.toLowerCase(Locale.ROOT).contains(query))
+                    || (mac != null && !address.isEmpty() &&
+                    mac.replace(":", "").replace("-", "").toLowerCase(Locale.ROOT).contains(address))) {
                 filtered.add(item);
             }
         }
-        uiState.postValue(new MainUiState(false, true, filtered));
+        return filtered;
     }
 
     public void onDeviceClicked(int position) {

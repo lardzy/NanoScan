@@ -1,207 +1,279 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
-    android:focusable="true"
-    android:focusableInTouchMode="true"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/background"
-    tools:context=".MainActivity">
-
-    <androidx.constraintlayout.widget.ConstraintLayout
-        android:id="@+id/ll_top"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="8dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintHeight_default="percent"
-        app:layout_constraintHeight_percent="0.07"
-        app:layout_constraintHeight_min="44dp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
-
-        <ImageButton
-            android:id="@+id/ib_shutdown"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="32dp"
-            android:contentDescription="@string/screening_exit"
-            android:background="@android:color/transparent"
-            android:elevation="8dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/baseline_power_settings_new_24"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_default="percent"
-            app:layout_constraintWidth_percent="0.1" />
-
-
-        <ImageButton
-            android:id="@+id/ib_account"
-            android:contentDescription="@string/screening_account"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="32dp"
-            android:background="@android:color/transparent"
-            android:elevation="8dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/baseline_account_box_24"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintWidth_default="percent"
-            app:layout_constraintWidth_percent="0.1" />
-
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    android:background="@color/paper"
+    android:orientation="vertical"
+    android:focusableInTouchMode="true">
 
     <LinearLayout
-        android:id="@+id/ll_search_add"
+        android:id="@+id/home_header"
         android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
+        android:layout_height="wrap_content"
+        android:paddingStart="22dp"
+        android:paddingEnd="10dp"
         android:gravity="center_vertical"
-        android:orientation="horizontal"
-        app:layout_constraintHeight_default="percent"
-        app:layout_constraintHeight_percent="0.09"
-        app:layout_constraintHeight_min="56dp"
-        app:layout_constraintTop_toBottomOf="@+id/ll_top">
+        android:minHeight="72dp">
 
-        <EditText
-            android:id="@+id/et_search"
-            android:importantForAutofill="no"
+        <TextView
+            style="@style/OpticBrand"
             android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="32dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginEnd="8dp"
-            android:layout_marginBottom="4dp"
-            android:layout_weight="0.8"
-            android:background="@drawable/rounded_rectangle"
-            android:drawableStart="@drawable/baseline_search_24"
-            android:drawablePadding="12dp"
-            android:elevation="4dp"
-            android:hint="@string/search"
-            android:paddingHorizontal="20dp"
-            android:inputType="text"
-            android:maxLines="1"
-            android:imeOptions="actionSearch"
-            android:textSize="22sp" />
-
+            android:layout_weight="1"
+            android:singleLine="true"
+            app:autoSizeTextType="uniform"
+            app:autoSizeMinTextSize="14sp"
+            app:autoSizeMaxTextSize="24sp"
+            app:autoSizeStepGranularity="1sp" />
         <ImageButton
-            android:id="@+id/ib_add_device"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="12dp"
-            android:layout_weight="0.2"
-            android:background="@android:color/transparent"
-            android:contentDescription="@string/main_ic_add_device"
-            android:scaleType="fitCenter"
-            android:scaleX="0.6"
-            android:scaleY="0.6"
-            android:src="@drawable/baseline_add_circle_outline_24" />
-
+            android:id="@+id/ib_account"
+            style="@style/OpticIcon"
+            android:contentDescription="@string/screening_account"
+            android:src="@drawable/optic_account" />
+        <ImageButton
+            android:id="@+id/ib_shutdown"
+            style="@style/OpticIcon"
+            android:contentDescription="@string/screening_exit"
+            android:src="@drawable/optic_power" />
     </LinearLayout>
 
-    <TextView
-        android:id="@+id/tv_device_list_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="32dp"
-        android:layout_marginTop="18dp"
-        android:text="@string/main_tv_title"
-        android:textSize="28sp"
-        android:textStyle="bold"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/fast_screening" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/rv_devices_list"
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/home_scroll"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginStart="28dp"
-        android:layout_marginTop="24dp"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintBottom_toBottomOf="parent"
-        android:layout_marginBottom="16dp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/tv_device_list_title" />
-
-    <ProgressBar
-        android:id="@+id/pb_devices_list"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        app:layout_constraintBottom_toBottomOf="@id/rv_devices_list"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@id/rv_devices_list" />
-
-    <TextView
-        android:id="@+id/tv_devices_list_empty"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/tv_devices_list"
-        android:textColor="@color/gray"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="@id/rv_devices_list"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="@id/rv_devices_list" />
-
-    <FrameLayout
-        android:id="@+id/fast_screening"
-        android:layout_width="0dp"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="24dp"
-        android:layout_marginTop="16dp"
-        android:background="@drawable/screening_home"
-        android:focusable="true"
-        android:foreground="?attr/selectableItemBackground"
-        app:layout_constraintTop_toBottomOf="@id/ll_search_add"
-        app:layout_constraintWidth_max="620dp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent">
-
-        <ImageView
-            android:id="@+id/screening_wave"
-            android:layout_width="124dp"
-            android:layout_height="86dp"
-            android:layout_gravity="end|center_vertical"
-            android:importantForAccessibility="no"
-            android:src="@drawable/screening_wave" />
+        android:layout_weight="1"
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:scrollbars="none">
 
         <LinearLayout
+            android:id="@+id/home_columns"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="20dp"
-            android:paddingVertical="17dp">
-            <TextView
-                android:layout_width="wrap_content"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="24dp"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:id="@+id/home_primary"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:letterSpacing="0.12"
-                android:text="@string/screening_device"
-                android:textColor="#AAFAF4"
-                android:textSize="12sp"
-                android:textStyle="bold" />
-            <TextView
-                android:layout_width="wrap_content"
+                android:orientation="vertical">
+
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/fast_screening"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/optic_hero"
+                    android:foreground="?attr/selectableItemBackground"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:contentDescription="@string/optic_hero">
+
+                    <ImageView
+                        android:layout_width="0dp"
+                        android:layout_height="0dp"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        android:importantForAccessibility="no"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/optic_cloth" />
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:minHeight="212dp"
+                        app:layout_constraintTop_toTopOf="parent"
+                        app:layout_constraintStart_toStartOf="parent"
+                        android:padding="22dp"
+                        android:background="@drawable/optic_shade"
+                        android:importantForAccessibility="noHideDescendants"
+                        android:orientation="vertical">
+                        <TextView
+                            style="@style/OpticLabel"
+                            android:letterSpacing="0.13"
+                            android:textStyle="bold"
+                            android:textSize="12sp"
+                            android:textColor="#A6DFFF"
+                            android:text="@string/screening_device" />
+                        <TextView
+                            style="@style/OpticHeading"
+                            android:layout_marginTop="9dp"
+                            android:textSize="25sp"
+                            android:textColor="@color/white"
+                            android:text="@string/optic_hero" />
+                        <TextView
+                            style="@style/OpticLabel"
+                            android:layout_marginTop="5dp"
+                            android:textColor="#E1E9FF"
+                            android:maxWidth="210dp"
+                            android:textSize="13sp"
+                            android:text="@string/optic_hero_caption" />
+                        <Space
+                            android:layout_width="1dp"
+                            android:layout_height="24dp"
+                            android:layout_weight="1" />
+                        <TextView
+                            style="@style/OpticHeading"
+                            android:background="@drawable/optic_cta"
+                            android:paddingStart="17dp"
+                            android:paddingEnd="14dp"
+                            android:paddingVertical="8dp"
+                            android:minHeight="42dp"
+                            android:gravity="center"
+                            android:drawableEnd="@drawable/optic_arrow"
+                            android:drawablePadding="12dp"
+                            android:textSize="14sp"
+                            android:text="@string/optic_begin" />
+                    </LinearLayout>
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+                <LinearLayout
+                    style="@style/OpticSurface"
+                    android:layout_marginTop="12dp"
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:baselineAligned="false">
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/home_history"
+                        style="@style/OpticShortcut"
+                        app:icon="@drawable/optic_history"
+                        android:text="@string/optic_records" />
+                    <View android:layout_width="1dp" android:layout_height="22dp"
+                        android:background="@color/faint_line" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/home_guide"
+                        style="@style/OpticShortcut"
+                        app:icon="@drawable/optic_guide"
+                        android:text="@string/optic_guide" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/home_secondary"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginVertical="4dp"
-                android:text="@string/screening_entry"
-                android:textColor="@color/white"
-                android:textSize="21sp"
-                android:textStyle="bold" />
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/screening_hint"
-                android:textColor="#E0F1FF"
-                android:textSize="13sp" />
+                android:layout_marginTop="17dp"
+                android:orientation="vertical">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:minHeight="52dp">
+                    <TextView
+                        android:id="@+id/tv_device_list_title"
+                        style="@style/OpticHeading"
+                        android:layout_width="0dp"
+                        android:layout_weight="1"
+                        android:layout_marginStart="4dp"
+                        android:text="@string/optic_devices" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/ib_add_device"
+                        style="@style/OpticLink"
+                        android:visibility="gone"
+                        android:text="@string/optic_manage"
+                        app:icon="@drawable/optic_chevron"
+                        app:iconSize="16dp"
+                        app:iconPadding="2dp"
+                        app:iconGravity="textEnd" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/home_search"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:background="@drawable/optic_search_field"
+                    android:paddingStart="14dp"
+                    android:gravity="center_vertical"
+                    android:visibility="gone">
+                    <ImageView
+                        android:layout_width="21dp"
+                        android:layout_height="21dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/optic_search"
+                        app:tint="@color/subtle_ink" />
+                    <EditText
+                        android:id="@+id/et_search"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:minHeight="50dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:importantForAutofill="no"
+                        android:imeOptions="actionSearch"
+                        android:inputType="text"
+                        android:singleLine="true"
+                        android:hint="@string/optic_filter"
+                        android:paddingHorizontal="9dp"
+                        android:textColor="@color/ink"
+                        android:textColorHint="@color/subtle_ink"
+                        android:textSize="14sp" />
+                    <ImageButton
+                        android:id="@+id/clear_search"
+                        style="@style/OpticIcon"
+                        android:visibility="gone"
+                        android:contentDescription="@string/optic_reset"
+                        android:src="@drawable/optic_close" />
+                </LinearLayout>
+
+                <ProgressBar
+                    android:id="@+id/pb_devices_list"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="center"
+                    android:layout_marginVertical="20dp"
+                    android:indeterminateTint="@color/optical_blue" />
+
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rv_devices_list"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:nestedScrollingEnabled="false" />
+
+                <LinearLayout
+                    android:id="@+id/empty_devices"
+                    style="@style/OpticSurface"
+                    android:padding="18dp"
+                    android:gravity="center"
+                    android:visibility="gone">
+
+                    <ImageView
+                        android:id="@+id/empty_art"
+                        android:layout_width="136dp"
+                        android:layout_height="105dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/equipment_front"
+                        android:scaleType="centerCrop" />
+                    <TextView
+                        android:id="@+id/tv_devices_list_empty"
+                        style="@style/OpticHeading"
+                        android:textSize="17sp"
+                        android:gravity="center"
+                        android:text="@string/optic_no_instrument" />
+                    <TextView
+                        android:id="@+id/empty_tip"
+                        style="@style/OpticLabel"
+                        android:layout_marginTop="6dp"
+                        android:gravity="center"
+                        android:textSize="13sp"
+                        android:text="@string/optic_pair_tip" />
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/empty_action"
+                        style="@style/OpticLink"
+                        android:layout_marginTop="12dp"
+                        android:backgroundTint="@color/blue_mist"
+                        android:paddingHorizontal="20dp"
+                        android:text="@string/optic_bind"
+                        app:icon="@drawable/optic_add"
+                        app:iconPadding="5dp"
+                        app:iconSize="18dp" />
+                </LinearLayout>
+            </LinearLayout>
         </LinearLayout>
-    </FrameLayout>
-</androidx.constraintlayout.widget.ConstraintLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

@@ -39,6 +39,12 @@ import java.util.List;
 import java.util.Objects;
 
 public class DeviceListActivity extends AppCompatActivity {
+    private static final String ADD_NEARBY = "add.nearby";
+
+    public static Intent addNearby(Context context) {
+        return new Intent(context, DeviceListActivity.class).putExtra(ADD_NEARBY, true);
+    }
+
     private List<DeviceItem> itemList;
     private Button button_add_device;
     private ImageButton imageButton_back;
@@ -85,6 +91,9 @@ public class DeviceListActivity extends AppCompatActivity {
                 }
             }
         });
+        if (savedInstanceState == null && getIntent().getBooleanExtra(ADD_NEARBY, false)) {
+            button_add_device.performClick();
+        }
     }
 
     private void initializeData() {

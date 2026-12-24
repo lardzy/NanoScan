@@ -81,6 +81,13 @@ public final class ScreeningDialog extends DialogFragment implements ScreeningPa
         super.onDismiss(dialog);
     }
 
+    public static void showHistoryOn(FragmentActivity host) {
+        showOn(host);
+        if (host.getSupportFragmentManager().findFragmentByTag(TAG) instanceof ScreeningDialog) {
+            new ViewModelProvider(host).get(ScreeningViewModel.class).showHistory();
+        }
+    }
+
     public static void showOn(FragmentActivity host) {
         FragmentManager manager = host.getSupportFragmentManager();
         if (!manager.isStateSaved() && manager.findFragmentByTag(TAG) == null && !host.isFinishing()) {

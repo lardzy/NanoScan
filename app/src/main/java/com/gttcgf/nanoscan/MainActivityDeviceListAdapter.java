@@ -34,7 +34,7 @@ public class MainActivityDeviceListAdapter extends RecyclerView.Adapter<MainActi
     @Override
     public void onBindViewHolder(@NonNull MainActivityDeviceViewHolder holder, int position) {
         DeviceItem currentItem = deviceItemList.get(position);
-        holder.card_id.setText(String.valueOf(position + 1));
+        holder.card_main_device_type.setText(currentItem.getDeviceType());
         holder.tv_main_nano_name.setText(currentItem.getDeviceName());
         holder.tv_main_nano_mac.setText(currentItem.getDeviceMac());
 
@@ -93,14 +93,13 @@ public class MainActivityDeviceListAdapter extends RecyclerView.Adapter<MainActi
     }
 
     public static class MainActivityDeviceViewHolder extends RecyclerView.ViewHolder {
-        private TextView tv_main_nano_name, tv_main_nano_mac, card_main_device_type, card_id;
+        private TextView tv_main_nano_name, tv_main_nano_mac, card_main_device_type;
 
         public MainActivityDeviceViewHolder(@NonNull View itemView) {
             super(itemView);
             tv_main_nano_name = itemView.findViewById(R.id.tv_main_nano_name);
             tv_main_nano_mac = itemView.findViewById(R.id.tv_main_nano_mac);
             card_main_device_type = itemView.findViewById(R.id.card_main_device_type);
-            card_id = itemView.findViewById(R.id.card_id);
 
         }
     }

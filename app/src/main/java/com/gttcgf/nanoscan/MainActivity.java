@@ -10,11 +10,11 @@ import android.util.Log;
 import android.view.View;
 import android.view.Window;
 import android.widget.Toast;
+import android.widget.LinearLayout;
 
 import androidx.activity.EdgeToEdge;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.app.AppCompatDelegate;
-import androidx.constraintlayout.widget.ConstraintSet;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
@@ -24,6 +24,7 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import com.gttcgf.nanoscan.databinding.ActivityMainBinding;
 import com.gttcgf.nanoscan.screening.ScreeningDialog;
 import com.gttcgf.nanoscan.viewmodel.MainViewModel;
+import com.gttcgf.nanoscan.guidingSteps.IntroGuideActivity;
 
 import java.util.ArrayList;
 
@@ -31,7 +32,6 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private static final String TAG = "MainActivity";
 
     private ActivityMainBinding binding;
-    private final ConstraintSet portrait = new ConstraintSet();
     private MainActivityDeviceListAdapter deviceListAdapter;
     private MainViewModel viewModel;
 
@@ -49,7 +49,6 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         binding = ActivityMainBinding.inflate(getLayoutInflater());
         setContentView(binding.getRoot());
-        portrait.clone(binding.main);
         layoutForWindow(getResources().getConfiguration());
 
         viewModel = new ViewModelProvider(this).get(MainViewModel.class);
@@ -58,7 +57,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         observeViewModel();
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.main, (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime() | WindowInsetsCompat.Type.displayCutout());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
@@ -79,8 +78,15 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
         binding.fastScreening.setOnClickListener(v -> ScreeningDialog.showOn(this));
         binding.fastScreening.setClipToOutline(true);
+        binding.homeGuide.setOnClickListener(v -> startActivity(IntroGuideActivity.replay(this)));
+        binding.homeHistory.setOnClickListener(v -> ScreeningDialog.showHistoryOn(this));
+        binding.clearSearch.setOnClickListener(v -> binding.etSearch.setText(""));
+        binding.emptyAction.setOnClickListener(v -> {
+            if (viewModel.hasDevices()) binding.etSearch.setText("");
+            else startActivity(DeviceListActivity.addNearby(this));
+        });
         binding.main.requestFocus();
-        binding.rvDevicesList.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
+        binding.rvDevicesList.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.VERTICAL, false));
 
         deviceListAdapter = new MainActivityDeviceListAdapter(new ArrayList<>());
         binding.rvDevicesList.setAdapter(deviceListAdapter);
@@ -93,6 +99,7 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
             @Override
             public void onTextChanged(CharSequence charSequence, int i, int i1, int i2) {
+                binding.clearSearch.setVisibility(charSequence.length() == 0 ? View.GONE : View.VISIBLE);
                 viewModel.filter(charSequence.toString());
             }
 
@@ -107,8 +114,18 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     private void observeViewModel() {
         viewModel.getUiState().observe(this, state -> {
             deviceListAdapter.updateDeviceList(state.getDevices());
-            binding.pbDevicesList.setVisibility(state.isLoading() ? View.VISIBLE : View.INVISIBLE);
-            binding.tvDevicesListEmpty.setVisibility(state.isEmpty() ? View.VISIBLE : View.INVISIBLE);
+            boolean hasDevices = viewModel.hasDevices();
+            boolean showSearch = hasDevices && !state.isLoading();
+            binding.pbDevicesList.setVisibility(state.isLoading() ? View.VISIBLE : View.GONE);
+            binding.ibAddDevice.setVisibility(showSearch ? View.VISIBLE : View.GONE);
+            binding.homeSearch.setVisibility(showSearch ? View.VISIBLE : View.GONE);
+            binding.emptyDevices.setVisibility(state.isEmpty() && !state.isLoading() ? View.VISIBLE : View.GONE);
+            binding.tvDevicesListEmpty.setText(hasDevices ? R.string.optic_none : R.string.optic_no_instrument);
+            binding.emptyArt.setVisibility(hasDevices ? View.GONE : View.VISIBLE);
+            binding.emptyTip.setVisibility(hasDevices ? View.GONE : View.VISIBLE);
+            binding.emptyAction.setText(hasDevices ? R.string.optic_reset : R.string.optic_bind);
+            binding.emptyAction.setIconResource(hasDevices ? R.drawable.optic_close : R.drawable.optic_add);
+            if (!hasDevices && !state.isLoading() && binding.etSearch.length() > 0) binding.etSearch.setText("");
             enableAllComponent(state.isInteractionsEnabled());
         });
 
@@ -142,6 +159,9 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
 
     private void enableAllComponent(boolean enable) {
         binding.ibShutdown.setEnabled(enable);
+        binding.homeGuide.setEnabled(enable);
+        binding.homeHistory.setEnabled(enable);
+        binding.emptyAction.setEnabled(enable);
         binding.ibAccount.setEnabled(enable);
         binding.ibAddDevice.setEnabled(enable);
         binding.fastScreening.setEnabled(enable);
@@ -187,32 +207,20 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
     }
 
     private void layoutForWindow(Configuration config) {
-        boolean wide = config.orientation == Configuration.ORIENTATION_LANDSCAPE && config.screenWidthDp >= 560;
-        ConstraintSet layout = new ConstraintSet();
-        layout.clone(portrait);
-        for (int id : new int[]{R.id.pb_devices_list, R.id.tv_devices_list_empty}) {
-            layout.setVisibilityMode(id, ConstraintSet.VISIBILITY_MODE_IGNORE);
-            layout.connect(id, ConstraintSet.START, R.id.rv_devices_list, ConstraintSet.START);
-            layout.connect(id, ConstraintSet.END, R.id.rv_devices_list, ConstraintSet.END);
+        boolean split = config.screenWidthDp >= 680;
+        int gap = Math.round(getResources().getDisplayMetrics().density * 18);
+        binding.homeColumns.setOrientation(split ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        binding.homeColumns.setBaselineAligned(false);
+        for (View section : new View[]{binding.homePrimary, binding.homeSecondary}) {
+            LinearLayout.LayoutParams params = (LinearLayout.LayoutParams) section.getLayoutParams();
+            params.width = split ? 0 : LinearLayout.LayoutParams.MATCH_PARENT;
+            params.weight = split ? 1 : 0;
+            boolean second = section == binding.homeSecondary;
+            params.topMargin = second && !split ? gap : 0;
+            params.setMarginStart(second && split ? gap : 0);
+            section.setLayoutParams(params);
         }
-        if (wide) {
-            int gap = Math.round(getResources().getDisplayMetrics().density * 16);
-            for (int id : new int[]{R.id.ll_top, R.id.ll_search_add}) {
-                layout.constrainWidth(id, 0);
-                layout.constrainPercentWidth(id, .5f);
-                layout.connect(id, ConstraintSet.START, ConstraintSet.PARENT_ID, ConstraintSet.START);
-                layout.clear(id, ConstraintSet.END);
-            }
-            layout.connect(R.id.fast_screening, ConstraintSet.END, R.id.ll_top, ConstraintSet.END, gap);
-            layout.connect(R.id.tv_device_list_title, ConstraintSet.TOP, ConstraintSet.PARENT_ID, ConstraintSet.TOP, gap);
-            for (int id : new int[]{R.id.tv_device_list_title, R.id.rv_devices_list}) {
-                layout.connect(id, ConstraintSet.START, R.id.ll_top, ConstraintSet.END, gap);
-            }
-            layout.constrainWidth(R.id.rv_devices_list, 0);
-        }
-        layout.applyTo(binding.main);
-        int available = config.screenWidthDp / (wide ? 2 : 1);
-        binding.screeningWave.setVisibility(available < 340 || config.fontScale > 1.15f ? View.GONE : View.VISIBLE);
+        binding.homeHeader.setMinimumHeight(config.screenHeightDp < 520 ? gap * 3 : gap * 4);
     }
 
     public static class StoreCalibration {

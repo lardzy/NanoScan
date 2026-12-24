@@ -1,0 +1,118 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="paper">#F5F7FC</color>
+    <color name="ink">#10203B</color>
+    <color name="subtle_ink">#53647F</color>
+    <color name="faint_line">#E0E6F0</color>
+    <color name="optical_blue">#2457CE</color>
+    <color name="blue_mist">#E9F0FF</color>
+    <color name="night_glass">#091328</color>
+    <color name="critical">#B33241</color>
+    <color name="positive">#007764</color>
+
+    <style name="OpticLabel" parent="LibraryText">
+        <item name="android:textColor">@color/subtle_ink</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:lineSpacingExtra">3dp</item>
+    </style>
+    <style name="OpticHeading" parent="OpticLabel">
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textSize">19sp</item>
+    </style>
+    <style name="OpticAction" parent="Widget.Material3.Button">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">52dp</item>
+        <item name="android:textSize">16sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="cornerRadius">16dp</item>
+        <item name="backgroundTint">@color/button_optic</item>
+        <item name="android:textColor">@color/button_optic_text</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
+    </style>
+    <style name="OpticLink" parent="Widget.Material3.Button.TextButton">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:textColor">@color/optical_blue</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:letterSpacing">0</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:paddingHorizontal">12dp</item>
+        <item name="cornerRadius">14dp</item>
+    </style>
+    <style name="OpticIcon" parent="LibraryIcon">
+        <item name="android:padding">12dp</item>
+        <item name="tint">@color/ink</item>
+    </style>
+    <style name="OpticInput" parent="Widget.AppCompat.EditText">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:minHeight">54dp</item>
+        <item name="android:paddingHorizontal">15dp</item>
+        <item name="android:paddingVertical">12dp</item>
+        <item name="android:background">@drawable/optic_input</item>
+        <item name="android:singleLine">true</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="android:textColorHint">@color/subtle_ink</item>
+        <item name="android:textSize">16sp</item>
+    </style>
+    <style name="OpticShortcut" parent="OpticLink">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:minHeight">66dp</item>
+        <item name="android:paddingHorizontal">4dp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/ink</item>
+        <item name="iconGravity">textStart</item>
+        <item name="iconPadding">10dp</item>
+        <item name="iconSize">22dp</item>
+        <item name="iconTint">@color/optical_blue</item>
+    </style>
+    <style name="OpticSurface">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:background">@drawable/optic_surface</item>
+        <item name="android:orientation">vertical</item>
+    </style>
+    <style name="OpticBrand" parent="OpticHeading">
+        <item name="android:textSize">24sp</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:letterSpacing">-0.035</item>
+        <item name="android:text">@string/optic_brand</item>
+        <item name="android:gravity">center_vertical</item>
+        <item name="android:drawableStart">@drawable/optic_brand</item>
+        <item name="android:drawablePadding">9dp</item>
+    </style>
+    <string name="optic_brand" translatable="false">NanoScan</string>
+    <string name="optic_guide">使用指南</string>
+    <string name="optic_records">筛查记录</string>
+    <string name="optic_hero">本机快速筛查</string>
+    <string name="optic_hero_caption">导入 CSV · 单条或多测点</string>
+    <string name="optic_begin">进入快筛</string>
+    <string name="optic_devices">我的仪器</string>
+    <string name="optic_manage">管理仪器</string>
+    <string name="optic_bind">添加仪器</string>
+    <string name="optic_no_instrument">还没有添加仪器</string>
+    <string name="optic_pair_tip">连接光谱仪，开始采集布样</string>
+    <string name="optic_filter">搜索仪器名称或蓝牙地址</string>
+    <string name="optic_none">没有匹配的仪器</string>
+    <string name="optic_reset">清除搜索</string>
+    <string name="optic_back_home">返回首页</string>
+    <string name="optic_skip">先进入首页</string>
+    <string name="guide_previous">上一步</string>
+    <string name="optic_intro_device">连接附近的仪器</string>
+    <string name="optic_intro_pair">打开手机蓝牙和仪器电源。在「我的仪器」添加设备，核对蓝牙地址后连接，等到仪器就绪。</string>
+    <string name="optic_intro_samples">同一块布，多测一点</string>
+    <string name="optic_intro_measure">确认参比有效，让面料贴合采集口。测完正面，点「追加测点」再测反面。测量时保持布样稳定。</string>
+    <string name="optic_intro_report">整布和测点，分别看</string>
+    <string name="optic_intro_screen">选择「本机快筛」，查看整布含量与各测点结果。差异较大时仍保留整布参考值，请结合复核提示判断。</string>
+    <string name="optic_guide_done">完成</string>
+    <string name="optic_guide_label">使用指南 · %1$d / %2$d</string>
+</resources>

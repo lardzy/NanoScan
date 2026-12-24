@@ -1,89 +1,90 @@
 package com.gttcgf.nanoscan.guidingSteps;
 
+import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.view.View;
-import android.widget.Button;
-import android.widget.ImageButton;
-import android.widget.ImageView;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.viewpager2.widget.ViewPager2;
 
 import com.gttcgf.nanoscan.DeviceListActivity;
+import com.gttcgf.nanoscan.MainActivity;
 import com.gttcgf.nanoscan.R;
+import com.gttcgf.nanoscan.databinding.ActivityIntroGuideBinding;
 
-public class IntroGuideActivity extends AppCompatActivity {
+public final class IntroGuideActivity extends AppCompatActivity {
+    private static final String REPLAY = "guide.replay";
+    private ActivityIntroGuideBinding binding;
+    private boolean replay;
 
-    private ImageButton next_step;
-    private ViewPager2 viewPager;
-    private Button start_binding;
-    private ImageView dot_step_1, dot_step_2, dot_step_3;
-
-    @Override
-    protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        EdgeToEdge.enable(this);
-        setContentView(R.layout.activity_intro_guide);
-
-        viewPager = findViewById(R.id.viewPager);
-        GuideStepAdapter adapter = new GuideStepAdapter(this);
-        viewPager.setAdapter(adapter);
-        initialComponent();
-
+    public static Intent replay(Context context) {
+        return new Intent(context, IntroGuideActivity.class).putExtra(REPLAY, true);
     }
 
-    private void initialComponent() {
-        next_step = findViewById(R.id.next_step);
-        start_binding = findViewById(R.id.start_binding);
-        dot_step_1 = findViewById(R.id.dot_step_1);
-        dot_step_2 = findViewById(R.id.dot_step_2);
-        dot_step_3 = findViewById(R.id.dot_step_3);
-
-        next_step.setOnClickListener(v -> {
-            viewPager = findViewById(R.id.viewPager);
-            viewPager.setCurrentItem(viewPager.getCurrentItem() + 1);
+    @Override protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        EdgeToEdge.enable(this);
+        binding = ActivityIntroGuideBinding.inflate(getLayoutInflater());
+        setContentView(binding.getRoot());
+        replay = getIntent().getBooleanExtra(REPLAY, false);
+        ViewCompat.setOnApplyWindowInsetsListener(binding.getRoot(), (v, insets) -> {
+            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.displayCutout());
+            v.setPadding(bars.left,bars.top,bars.right,bars.bottom);
+            return insets;
         });
-        viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
-            @Override
-            public void onPageSelected(int position) {
-                super.onPageSelected(position);
-                if (position == 0) {
-                    next_step.setVisibility(View.VISIBLE);
-                    start_binding.setVisibility(View.GONE);
-                    dot_step_1.setImageResource(R.drawable.dot_active);
-                    dot_step_2.setImageResource(R.drawable.dot_inactive);
-                    dot_step_3.setImageResource(R.drawable.dot_inactive);
-                } else if (position == 1) {
-                    next_step.setVisibility(View.VISIBLE);
-                    start_binding.setVisibility(View.GONE);
-                    dot_step_1.setImageResource(R.drawable.dot_inactive);
-                    dot_step_2.setImageResource(R.drawable.dot_active);
-                    dot_step_3.setImageResource(R.drawable.dot_inactive);
-                } else if (position == 2) {
-                    next_step.setVisibility(View.GONE);
-                    start_binding.setVisibility(View.VISIBLE);
-                    dot_step_1.setImageResource(R.drawable.dot_inactive);
-                    dot_step_2.setImageResource(R.drawable.dot_inactive);
-                    dot_step_3.setImageResource(R.drawable.dot_active);
-                }
+        GuideStepAdapter adapter = new GuideStepAdapter();
+        binding.viewPager.setAdapter(adapter);
+        binding.skip.setText(replay ? R.string.optic_back_home : R.string.optic_skip);
+        binding.skip.setOnClickListener(v -> leave(false));
+        binding.previousStep.setOnClickListener(v -> previous());
+        binding.nextStep.setOnClickListener(v -> {
+            int next = binding.viewPager.getCurrentItem() + 1;
+            if (next == adapter.getItemCount()) leave(!replay);
+            else binding.viewPager.setCurrentItem(next);
+        });
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override public void handleOnBackPressed() { previous(); }
+        });
+        binding.viewPager.setPageTransformer((page, position) ->
+                page.setAlpha(1f-.42f*Math.min(1f, Math.abs(position))));
+        binding.viewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
+            @Override public void onPageSelected(int index) {
+                updateNavigation(index,adapter.getItemCount());
+                binding.viewPager.post(() -> adapter.select(binding.viewPager.getCurrentItem()));
             }
         });
-        start_binding.setOnClickListener(v -> {
-            storageData();
-            //跳转到设备绑定页面
-            Intent intent = new Intent(IntroGuideActivity.this, DeviceListActivity.class);
-            startActivity(intent);
-            finish();
-        });
-    }
-    private void storageData(){
-        SharedPreferences sharedPreferences = this.getSharedPreferences("default", MODE_PRIVATE);
-        SharedPreferences.Editor edit = sharedPreferences.edit();
-        edit.putBoolean(getString(R.string.pref_first_run), false);
-        edit.apply();
+        updateNavigation(binding.viewPager.getCurrentItem(),adapter.getItemCount());
     }
 
+    private void updateNavigation(int page, int count) {
+        boolean last = page == count-1;
+        binding.previousStep.setVisibility(page == 0 ? View.GONE : View.VISIBLE);
+        binding.nextStep.setText(!last ? R.string.next_step :
+                replay ? R.string.optic_guide_done : R.string.optic_bind);
+        binding.nextStep.setIconResource(last && replay ? R.drawable.optic_check : R.drawable.optic_arrow);
+    }
+
+    private void previous() {
+        int page = binding.viewPager.getCurrentItem();
+        if (page > 0) binding.viewPager.setCurrentItem(page-1);
+        else leave(false);
+    }
+
+    private void leave(boolean addInstrument) {
+        if (isFinishing()) return;
+        if (!replay) {
+            getSharedPreferences("default", MODE_PRIVATE).edit()
+                    .putBoolean(getString(R.string.pref_first_run), false).apply();
+            // Make the home page the back destination even if Bluetooth setup is cancelled.
+            startActivity(new Intent(this, MainActivity.class));
+            if (addInstrument) startActivity(DeviceListActivity.addNearby(this));
+        }
+        finish();
+    }
 }

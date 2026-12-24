@@ -2,12 +2,17 @@
     <!-- Base application theme. -->
     <style name="Base.Theme.NanoScan" parent="Theme.Material3.Light.NoActionBar">
         <!-- Customize your light theme here. -->
-         <item name="colorPrimary">@color/accept_button</item>
+        <item name="colorPrimary">@color/optical_blue</item>
+        <item name="colorOnPrimary">@color/white</item>
+        <item name="colorOnSurface">@color/ink</item>
+        <item name="colorOnSurfaceVariant">@color/subtle_ink</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="android:windowBackground">@color/paper</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
 
     </style>
 
-    <style name="Theme.NanoScan" parent="Theme.Material3.Light.NoActionBar" />
+    <style name="Theme.NanoScan" parent="Base.Theme.NanoScan" />
     <style name="AppTheme" parent="Theme.AppCompat.Light.DarkActionBar">
         <item name="android:windowTranslucentStatus">true</item>
         <item name="android:windowTranslucentNavigation">true</item>

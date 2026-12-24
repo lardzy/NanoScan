@@ -76,7 +76,7 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
         initializeData();
 
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars() | WindowInsetsCompat.Type.ime());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
@@ -140,10 +140,9 @@ public class LoginActivity extends AppCompatActivity implements View.OnClickList
 
         // 设置密码输入框的显示状态
         password.setOnTouchListener((v, event) -> {
-            final int DRAWABLE_RIGHT = 2;
 
             if (event.getAction() == MotionEvent.ACTION_UP) {
-                if (event.getRawX() >= (password.getRight() - password.getCompoundDrawables()[DRAWABLE_RIGHT].getBounds().width() - password.getPaddingEnd())) {
+                if (event.getX() >= password.getWidth() - password.getCompoundPaddingRight()) {
                     // 切换密码的显示状态
                     if (password.getTransformationMethod() == PasswordTransformationMethod.getInstance()) {
                         password.setTransformationMethod(HideReturnsTransformationMethod.getInstance());
