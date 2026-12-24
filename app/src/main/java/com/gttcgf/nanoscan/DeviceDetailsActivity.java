@@ -10,6 +10,8 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -35,6 +37,18 @@ public class DeviceDetailsActivity extends AppCompatActivity {
     private ActivityDeviceDetailsBinding binding;
     private DeviceDetailsViewModel viewModel;
     private RecentSpectralDataListAdapter adapter;
+    private final ActivityResultLauncher<String[]> nearby = registerForActivityResult(
+            new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                if (NearbyAccess.available(this)) {
+                    viewModel.openScan();
+                } else {
+                    new MaterialAlertDialogBuilder(this).setTitle(R.string.nearby_request)
+                            .setMessage(NearbyAccess.explanation())
+                            .setNegativeButton(R.string.cancel, null)
+                            .setPositiveButton(R.string.nearby_grant, (d, w) -> startActivity(NearbyAccess.settings(this)))
+                            .show();
+                }
+            });
     private final OnBackPressedCallback closeSearch = new OnBackPressedCallback(false) {
         @Override public void handleOnBackPressed() { setSearch(false); }
     };
@@ -183,6 +197,10 @@ public class DeviceDetailsActivity extends AppCompatActivity {
                     Toast.makeText(this, action.getMessage(), Toast.LENGTH_SHORT).show();
                     break;
                 case OPEN_SCAN:
+                    if (!NearbyAccess.available(this)) {
+                        nearby.launch(NearbyAccess.permissions());
+                        break;
+                    }
                     Intent intent = new Intent(this, ScanViewActivity.class);
                     intent.putExtra("deviceItem", action.getDeviceItem());
                     intent.putExtra("warmUp", action.isWarmUp());

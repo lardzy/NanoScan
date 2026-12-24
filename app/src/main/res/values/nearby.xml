@@ -1,0 +1,18 @@
+<resources>
+    <dimen name="nearby_height">210dp</dimen>
+    <string name="nearby_again">重新搜索</string>
+    <string name="nearby_edit">点按查看详情，长按可修改名称或移除仪器</string>
+    <string name="nearby_bt">请打开蓝牙</string>
+    <string name="nearby_settings">打开蓝牙设置</string>
+    <string name="nearby_request">允许查找附近的仪器</string>
+    <string name="nearby_permission">请在应用权限中允许访问「附近的设备」，以便通过蓝牙搜索和连接光谱仪。</string>
+    <string name="nearby_location">此版本的 Android 需要定位权限才能通过蓝牙搜索光谱仪。请在应用权限中允许定位。</string>
+    <string name="nearby_grant">查看应用权限</string>
+    <string name="nearby_empty">没有找到附近的仪器</string>
+    <string name="nearby_try">请检查电源，将仪器靠近手机，然后重新搜索。</string>
+    <string name="nearby_failed">搜索已中断</string>
+    <string name="nearby_found">可用仪器 · %1$d</string>
+    <string name="nearby_help_power">连接前检查</string>
+    <string name="nearby_help_address">确认仪器底部开关位于 ON，正面蓝牙指示灯已亮。若有多台同名仪器，请按蓝牙地址区分。</string>
+    <string name="nearby_searching">正在搜索附近的仪器</string>
+</resources>

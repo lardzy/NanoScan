@@ -18,6 +18,7 @@ public class MainActivityDeviceListAdapter extends RecyclerView.Adapter<MainActi
     private static final String TAG = "MainActivityDeviceListA";
     private List<DeviceItem> deviceItemList;
     private OnItemClickListener onItemClickListener;
+    private OnItemClickListener longClick;
     private boolean isClickable = true;
 
     public MainActivityDeviceListAdapter(List<DeviceItem> deviceItemList) {
@@ -38,11 +39,20 @@ public class MainActivityDeviceListAdapter extends RecyclerView.Adapter<MainActi
         holder.tv_main_nano_name.setText(currentItem.getDeviceName());
         holder.tv_main_nano_mac.setText(currentItem.getDeviceMac());
 
+        holder.itemView.setClipToOutline(true);
+        if (longClick != null) {
+            holder.itemView.setOnLongClickListener(view -> {
+                int index = holder.getAdapterPosition();
+                if (index == RecyclerView.NO_POSITION || !isClickable) return false;
+                longClick.OnItemClick(index);
+                return true;
+            });
+        }
         holder.itemView.setOnClickListener(view -> {
             int currentPosition = holder.getAdapterPosition();
             // 当项目条在视野内，并且isClickable为true时，绑定点击事件
             if (currentPosition != RecyclerView.NO_POSITION && isClickable) {
-                onItemClickListener.OnItemClick(holder.getAdapterPosition());
+                onItemClickListener.OnItemClick(currentPosition);
             }
         });
     }
@@ -80,6 +90,10 @@ public class MainActivityDeviceListAdapter extends RecyclerView.Adapter<MainActi
         Log.d(TAG, "主界面设备列表adapter-updateDeviceList分发事件更新！");
         // 分发更新事件
         diffResult.dispatchUpdatesTo(this);
+    }
+
+    public void setOnItemLongClickListener(OnItemClickListener listener) {
+        this.longClick = listener;
     }
 
     public void setOnItemClickListener(OnItemClickListener onItemClickListener) {

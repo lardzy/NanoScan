@@ -3,7 +3,6 @@ package com.gttcgf.nanoscan;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.content.SharedPreferences;
 import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
@@ -28,13 +27,6 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.gttcgf.nanoscan.tools.SpectralDataUtils;
 
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.IOException;
-import java.io.ObjectInputStream;
-import java.io.ObjectOutputStream;
-import java.util.ArrayList;
-import java.util.Collections;
 import java.util.List;
 import java.util.Objects;
 
@@ -52,9 +44,8 @@ public class DeviceListActivity extends AppCompatActivity {
     private TextView device_type_input, device_info_input, device_list_empty;
     private EditText device_name_input;
     private ActivityResultLauncher<Intent> activityResultLauncher;
-    private DeviceListAdapter adapter;
+    private MainActivityDeviceListAdapter adapter;
     private static final String TAG = "DeviceListActivity";
-    private SharedPreferences sharedPreferences;
     private String userPhoneNumber;
 
     @Override
@@ -63,7 +54,7 @@ public class DeviceListActivity extends AppCompatActivity {
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_device_list);
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.device_list), (v, insets) -> {
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets insets1 = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(insets1.left, insets1.top, insets1.right, insets1.bottom);
             return insets;
@@ -97,14 +88,19 @@ public class DeviceListActivity extends AppCompatActivity {
     }
 
     private void initializeData() {
-        sharedPreferences = this.getSharedPreferences("default", Context.MODE_PRIVATE);
-        userPhoneNumber = sharedPreferences.getString(getString(R.string.pref_user_phone_number), "");
-        itemList = new ArrayList<>();
-        // 获取本地的序列化数据
+        userPhoneNumber = getSharedPreferences("default", Context.MODE_PRIVATE)
+                .getString(getString(R.string.pref_user_phone_number), "");
         itemList = SpectralDataUtils.readDeviceListFromFile(this, userPhoneNumber);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        adapter.updateDeviceList(SpectralDataUtils.readDeviceListFromFile(this, userPhoneNumber));
+        updateEmptyState();
+    }
+
     private void initialComponent() {
+        ((TextView) findViewById(R.id.device_title)).setText(R.string.optic_manage);
         RecyclerView recyclerView = findViewById(R.id.device_list);
         button_add_device = findViewById(R.id.button_add_device);
         imageButton_back = findViewById(R.id.imageButton_back);
@@ -114,22 +110,11 @@ public class DeviceListActivity extends AppCompatActivity {
         updateEmptyState();
 
         recyclerView.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new DeviceListAdapter(itemList);
+        adapter = new MainActivityDeviceListAdapter(itemList);
         recyclerView.setAdapter(adapter);
-        adapter.setOnItemClickListener(new DeviceListAdapter.OnItemClickListener() {
-            @Override
-            public void OnItemClick(int position) {
-                // 点击设备列表中的设备，跳转到设备详情页面
-                Intent i = new Intent(DeviceListActivity.this, DeviceDetailsActivity.class);
-                i.putExtra("deviceItem", itemList.get(position));
-                startActivity(i);
-            }
-
-            @Override
-            public void OnItemLongClick(int position) {
-                modifyDeviceInformation(position, adapter);
-            }
-        });
+        adapter.setOnItemClickListener(position -> startActivity(new Intent(this, DeviceDetailsActivity.class)
+                .putExtra("deviceItem", itemList.get(position))));
+        adapter.setOnItemLongClickListener(this::modifyDeviceInformation);
 
         onClickListener = view -> {
             if (view.getId() == R.id.button_add_device) {
@@ -148,7 +133,7 @@ public class DeviceListActivity extends AppCompatActivity {
     }
 
     // 用于长按列表项目条修改项目条内容。
-    private void modifyDeviceInformation(int position, DeviceListAdapter adapter) {
+    private void modifyDeviceInformation(int position) {
         AlertDialog.Builder builder = new AlertDialog.Builder(DeviceListActivity.this);
         builder.setTitle("修改设备信息");
         View view = getLayoutInflater().inflate(R.layout.modify_device_information_dialog_layout, null);
@@ -215,13 +200,18 @@ public class DeviceListActivity extends AppCompatActivity {
             }
         }
         itemList.add(newItem);
+        if (!SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList)) {
+            itemList.remove(itemList.size() - 1);
+            Toast.makeText(this, "未能保存仪器，请检查存储空间", Toast.LENGTH_LONG).show();
+            return;
+        }
         adapter.notifyItemInserted(itemList.size() - 1);
         updateEmptyState();
-        SpectralDataUtils.writeDeviceListToFile(this, userPhoneNumber, itemList);
     }
 
     // 更新列表是否为空的状态
     private void updateEmptyState() {
+        findViewById(R.id.instrument_hint).setVisibility(itemList.isEmpty() ? View.GONE : View.VISIBLE);
         if (itemList.isEmpty()) {
             device_list_empty.setVisibility(TextView.VISIBLE);
         } else {

@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical">
+    <com.gttcgf.nanoscan.ui.OpticalView
+        android:id="@+id/discovery_art"
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/nearby_height"
+        android:background="@drawable/optic_hero" />
+    <TextView
+        android:id="@+id/discovery_title"
+        style="@style/OpticHeading"
+        android:layout_marginTop="20dp"
+        android:accessibilityLiveRegion="polite"
+        android:text="@string/scan_nearby" />
+    <TextView
+        android:id="@+id/discovery_tip"
+        style="@style/OpticLabel"
+        android:layout_marginTop="6dp"
+        android:layout_marginBottom="12dp"
+        android:text="@string/scan_turn_on" />
+    <LinearLayout
+        android:id="@+id/search_help"
+        style="@style/OpticSurface"
+        android:layout_marginTop="10dp"
+        android:padding="18dp"
+        android:visibility="gone">
+        <TextView
+            style="@style/OpticHeading"
+            android:drawableStart="@drawable/optic_device"
+            android:drawableTint="@color/optical_blue"
+            android:drawablePadding="10dp"
+            android:gravity="center_vertical"
+            android:text="@string/nearby_help_power"
+            android:textSize="15sp" />
+        <TextView
+            style="@style/OpticLabel"
+            android:layout_marginTop="7dp"
+            android:text="@string/nearby_help_address" />
+    </LinearLayout>
+</LinearLayout>

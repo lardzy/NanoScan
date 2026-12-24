@@ -1,106 +1,49 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/main"
     android:layout_width="match_parent"
-    android:layout_height="match_parent">
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@color/paper">
+    <include android:id="@+id/header" layout="@layout/optic_title_bar" />
+    <TextView
+        android:id="@+id/instrument_hint"
+        style="@style/OpticLabel"
+        android:paddingHorizontal="18dp"
+        android:layout_marginBottom="10dp"
+        android:text="@string/nearby_edit" />
 
     <FrameLayout
-        android:id="@+id/view_back"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginStart="32dp"
-        android:layout_marginTop="64dp"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toTopOf="parent">
-
-        <ImageButton
-            android:id="@+id/imageButton_back"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/device_list"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:paddingHorizontal="16dp"
+            android:paddingVertical="6dp"
+            android:clipToPadding="false" />
+        <TextView
+            android:id="@+id/device_list_empty"
+            style="@style/OpticLabel"
             android:layout_gravity="center"
-            android:background="@android:color/transparent"
-            app:srcCompat="@drawable/baseline_arrow_back_ios_24" />
+            android:gravity="center"
+            android:paddingHorizontal="16dp"
+            android:drawableTop="@drawable/optic_device"
+            android:drawablePadding="14dp"
+            android:drawableTint="@color/optical_blue"
+            android:text="@string/optic_no_instrument" />
     </FrameLayout>
 
-
-    <TextView
-        android:id="@+id/device_title"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="60dp"
-        android:text="@string/device_title"
-        android:textSize="24sp"
-        android:textStyle="bold"
-        app:layout_constraintEnd_toStartOf="@+id/imageButton_search"
-        app:layout_constraintStart_toEndOf="@+id/view_back"
-        app:layout_constraintTop_toTopOf="parent" />
-
-    <ImageButton
-        android:id="@+id/imageButton_search"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:visibility="invisible"
-        android:layout_marginTop="64dp"
-        android:layout_marginEnd="32dp"
-        android:background="@android:color/transparent"
-        android:clickable="true"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintTop_toTopOf="parent"
-        app:srcCompat="@drawable/baseline_search_24" />
-
-    <TextView
-        android:id="@+id/device_list_empty"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/device_list_empty"
-        android:textColor="@color/gray"
-        android:textSize="18sp"
-        android:visibility="invisible"
-        app:layout_constraintBottom_toBottomOf="@+id/button_add_device"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/device_title" />
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/device_list"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginStart="12dp"
-        android:layout_marginTop="16dp"
-        android:layout_marginEnd="12dp"
-        android:layout_marginBottom="16dp"
-        app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        app:layout_constraintBottom_toTopOf="@+id/button_add_device"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/view_back"
-        app:layout_constraintVertical_weight="0.92" />
-
-    <ImageView
-        android:id="@+id/imageView3"
-        android:layout_width="match_parent"
-        android:layout_height="32dp"
-        android:scaleType="fitXY"
-        android:src="@drawable/gradient_edge_below"
-        app:layout_constraintBottom_toBottomOf="@+id/device_list"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent" />
-
-    <Button
+    <com.google.android.material.button.MaterialButton
         android:id="@+id/button_add_device"
-        android:layout_width="0dp"
-        android:layout_height="0dp"
-        android:layout_marginStart="24dp"
-        android:layout_marginEnd="24dp"
-        android:layout_marginBottom="36dp"
-        android:backgroundTint="@color/accept_button"
-        android:text="@string/add_device"
-        android:textSize="18sp"
-        android:textStyle="bold"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@+id/device_list"
-        app:layout_constraintVertical_weight="0.1" />
-
-</androidx.constraintlayout.widget.ConstraintLayout>
+        style="@style/OpticAction"
+        android:layout_marginHorizontal="16dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="14dp"
+        android:text="@string/optic_bind"
+        app:icon="@drawable/optic_add"
+        app:iconGravity="textStart" />
+</LinearLayout>

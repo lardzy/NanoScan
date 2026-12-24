@@ -23,7 +23,6 @@ public class SelectDeviceViewModel extends AndroidViewModel {
 
     public static class SelectDeviceAction {
         public enum Type {
-            SHOW_TIMEOUT_DIALOG,
             SHOW_TOAST,
             FINISH_WITH_RESULT
         }
@@ -109,15 +108,9 @@ public class SelectDeviceViewModel extends AndroidViewModel {
                 + (normalizedMac.isEmpty() ? "device" : normalizedMac);
     }
 
-    public void onScanStarted() {
-        uiState.postValue(new SelectDeviceUiState(true, true, nanoDevices));
-    }
-
-    public void onScanFinished(boolean isStopped) {
-        uiState.postValue(new SelectDeviceUiState(false, false, nanoDevices));
-        if (nanoDevices.isEmpty() && !isStopped) {
-            events.postValue(new UiEvent<>(new SelectDeviceAction(SelectDeviceAction.Type.SHOW_TIMEOUT_DIALOG, null, null, null, null)));
-        }
+    public void discovery(SelectDeviceUiState.Phase phase) {
+        if (phase != SelectDeviceUiState.Phase.FINISHED) nanoDevices.clear();
+        uiState.setValue(new SelectDeviceUiState(phase, nanoDevices));
     }
 
     public void onDeviceFound(ISCNIRScanSDK.NanoDevice nanoDevice) {
@@ -132,7 +125,7 @@ public class SelectDeviceViewModel extends AndroidViewModel {
         if (!exists) {
             nanoDevices.add(nanoDevice);
         }
-        uiState.postValue(new SelectDeviceUiState(true, nanoDevices.isEmpty(), nanoDevices));
+        uiState.setValue(new SelectDeviceUiState(SelectDeviceUiState.Phase.SEARCHING, nanoDevices));
     }
 
     public void onDeviceAuthorized(String deviceName, String macAddress, String token) {
