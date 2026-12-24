@@ -1,6 +1,5 @@
 <resources>
     <string name="app_name">纺织品近红外光谱分析</string>
-    <string name="welcome_message_on_homepage">纺织品近红外光谱分析</string>
     <string name="pref_first_run">isFirstRun</string>
     <string name="pref_user_agreed">userAgreed</string>
     <string name="pref_user_phone_number">userPhoneNumber</string>
@@ -19,7 +18,6 @@
     <string name="file_userSpectralFileMap">%1$s_%2$s_userSpectralFileMap.ser</string>
     <string name="file_localReferenceIntensity">%s_localReferenceIntensity.ser</string>
 
-
     <string name="user_agreement">用户协议</string>
     <string name="accept">同意并继续</string>
     <string name="cancel">取消</string>
@@ -29,7 +27,6 @@
     <string name="login_asking">已经拥有账号？登录</string>
     <string name="register_title">注册</string>
     <string name="register_asking">还没有账号？注册</string>
-    <string name="login_in_logo">纺织品近红外光谱预测</string>
     <string name="login_title">登录</string>
     <string name="phone_number">请输入手机号</string>
     <string name="phone_number_title">手机号</string>
@@ -40,36 +37,19 @@
     <string name="developer_skip_login_title">启用开发者会话</string>
     <string name="developer_skip_login_message">此入口仅用于本地开发调试，将跳过验证码、登录接口和首次引导。是否继续？</string>
     <string name="phone_number_register">立即注册</string>
-    <string name="or">或</string>
-    <string name="sms_verification_code">请输入图形验证码</string>
     <string name="sms_verification_code_title">图形验证码</string>
     <string name="get_verification_code">获取验证码</string>
     <string name="check_code">请输入机身授权码</string>
     <string name="check_code_title">机身授权码</string>
     <string name="register_title_1">创建账户以继续</string>
-    <string name="register_title_2">欢迎您的使用</string>
-    <string name="verification_code_Description">请输入图形验证码</string>
     <string name="enter_verification_code">请输入图形验证码</string>
     <string name="confirm">提交</string>
     <string name="quit">退出</string>
     <string name="next_step">下一步</string>
-    <string name="register_slogan">近红外光谱分析仪</string>
-    <string name="start_binding">开始绑定设备</string>
-    <string name="scanning_bluetooth_device">正在扫描蓝牙设备…</string>
-    <string name="scanning_bluetooth_device_timeout_title">扫描超时</string>
-    <string name="scanning_bluetooth_device_timeout_content">请检查设备的电源是否打开，然后返回重试</string>
     <string name="device_added_successfully">设备添加成功</string>
     <string name="device_added_successfully_content">设备%s已成功添加到设备列表</string>
-    <string name="card_image_contentDescription">设备名</string>
-    <string name="device_name">设备名称</string>
     <string name="device_type_nir">近红外光谱仪</string>
-    <string name="device_title">设备列表</string>
-    <string name="add_device">添加设备</string>
-    <string name="new_scan_title">新的扫描</string>
     <string name="start_scan_button">开始扫描</string>
-    <string name="select_device">选择设备</string>
-    <string name="signal_strength">-99</string>
-    <string name="mac_address">11:22:33:44:55:66</string>
 
     <string name="user_agreement_content">
 <![CDATA[
@@ -100,12 +80,7 @@
 <p>© 2023 广检集团材料检测中心。版权所有。</p>
 ]]>
 </string>
-    <string name="card_id">N/A</string>
     <string name="NA">N/A</string>
-    <string name="device_information_dialog_device_name">设备名称：</string>
-    <string name="device_information_dialog_device_name_hint">请输入 1 至 20 个字符</string>
-    <string name="device_information_dialog_device_info">蓝牙地址</string>
-    <string name="device_information_dialog_device_type">设备类型：</string>
     <string name="device_details_connecting_device">点击更新光谱数据</string>
     <string name="battery_level">%s</string>
     <string name="not_available">N/A</string>
@@ -125,13 +100,6 @@
     <string name="scan_contentDescription">开始扫描</string>
     <string name="nano_confirmation_title">验证仪器授权</string>
     <string name="nano_confirmation_msg">请输入或扫描机身授权码\n蓝牙地址  %s</string>
-    <string name="ok">确定</string>
-    <string name="device_list_empty">设备列表为空</string>
-    <string name="verification_dialog_title">请输入数字验证码</string>
-    <string name="search">搜索仪器</string>
-    <string name="main_ic_add_device">添加设备</string>
-    <string name="main_tv_title">近期使用</string>
-    <string name="tv_devices_list">最近未使用任何设备</string>
     <string name="not_connected_title">连接超时</string>
     <string name="not_connected_message">请确保设备的电源已经打开，然后重新尝试连接！</string>
     <string name="division_line">纵向分割线</string>
@@ -139,8 +107,6 @@
     <string name="back">返回</string>
     <string name="tv_scan_function_mode">采集模式</string>
     <string name="tv_scan_function_1">采集并预测</string>
-    <string name="please_wait">请稍候…</string>
-    <string name="please_wait_for_value">0 %</string>
     <string name="connecting_progress">%d%%</string>
     <string name="connected_to_the_device">仪器已连接，正在读取校准数据</string>
     <string name="device_connected">正在核对仪器状态</string>
@@ -160,21 +126,17 @@
     <string name="tab_Reference">参比</string>
     <string name="chart_no_data_text">无数据</string>
 
-    <string name="device_connect_timeout">连接超时,请返回重试</string>
     <string name="troubleshooting_prompt_text_step_1">检查仪器底部的电源开关，确认已拨到 ON。</string>
     <string name="troubleshooting_prompt_text_step_2">检查仪器正面的电源灯和蓝牙指示灯，确认都已亮起。</string>
     <string name="troubleshooting_prompt_text_step_3">打开手机蓝牙，确认已授权访问附近的设备。将仪器靠近手机，再返回仪器页重试。</string>
     <string name="connection_interruption_dialog_title">连接中断</string>
     <string name="connection_interruption_dialog_content">连接意外中断，请返回重试！</string>
-    <string name="connection_successful_dialog_content">设备连接成功</string>
-    <string name="connection_successful_dialog_title">连接成功</string>
 
     <string name="file_prefix">GTTC</string>
     <string name="device_information_cannot_be_obtained">无法获得设备信息，软件发生异常！</string>
     <string name="device_information_cannot_be_obtained_dialog_title">软件发生异常</string>
     <string name="confirm_update_local_reference_dialog_tile">更新本地参比</string>
     <string name="confirm_update_local_reference_dialog_content">请先清洁采集口，再将参比白板平稳贴合。确认位置无误后开始采集。</string>
-    <string name="button_continue">继续</string>
     <string name="reference_update_success_dialog_tile">参比更新成功</string>
     <string name="reference_update_success_dialog_content">本地参比更新成功，下一次扫描生效。</string>
     

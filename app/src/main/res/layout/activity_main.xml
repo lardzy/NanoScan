@@ -113,7 +113,8 @@
                             android:text="@string/optic_hero_caption" />
                         <Space
                             android:layout_width="1dp"
-                            android:layout_height="24dp"
+                            android:layout_height="0dp"
+                            android:layout_marginTop="24dp"
                             android:layout_weight="1" />
                         <TextView
                             style="@style/OpticHeading"
@@ -123,7 +124,7 @@
                             android:paddingVertical="8dp"
                             android:minHeight="42dp"
                             android:gravity="center"
-                            android:drawableEnd="@drawable/optic_arrow"
+                            app:drawableEndCompat="@drawable/optic_arrow"
                             android:drawablePadding="12dp"
                             android:textSize="14sp"
                             android:text="@string/optic_begin" />
@@ -188,6 +189,7 @@
                     android:layout_marginBottom="12dp"
                     android:background="@drawable/optic_search_field"
                     android:paddingStart="14dp"
+                    android:paddingEnd="0dp"
                     android:gravity="center_vertical"
                     android:visibility="gone">
                     <ImageView

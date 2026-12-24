@@ -10,6 +10,7 @@
             style="@style/OpticInput"
             android:hint="@string/dialog_device_hint"
             android:imeOptions="actionDone"
+            android:importantForAutofill="no"
             android:inputType="text"
             android:selectAllOnFocus="true" />
         <TextView

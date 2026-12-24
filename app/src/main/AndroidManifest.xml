@@ -59,6 +59,7 @@
             android:exported="false" />
         <activity
             android:name=".guidingSteps.IntroGuideActivity"
+            android:theme="@style/Theme.NanoScan.Guide"
             android:exported="false" />
         <activity
             android:name=".LoginActivity"

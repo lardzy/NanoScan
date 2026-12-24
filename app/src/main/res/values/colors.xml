@@ -1,13 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
-    <color name="red">#FFFF0000</color>
     <color name="gray">#FF808080</color>
     <color name="background">#F0F4F2</color>
     <color name="background_type_1">#F7FAFF</color>
     <color name="statusBarColor">#F0F4F2</color>
-    <color name="forgetPassword">#257ef4</color>
     <color name="main_color">#257ef4</color>
     <color name="register">#257ef4</color>
     <color name="signup">#50d2c9</color>
@@ -19,7 +16,6 @@
     <color name="collect_component_background_color">#257ef4</color>
     <color name="scan_btn_background_color">#257ef4</color>
     <color name="preheat_toggle_text">#8CBEFF</color>
-    <color name="row_nano_scan_item_background">#f7fcfc</color>
     <color name="account_icon_background">#2196F3</color>
     <color name="circle_background">#ECF7FF</color>
     <color name="user_profile_screen_background">#F5F7FB</color>

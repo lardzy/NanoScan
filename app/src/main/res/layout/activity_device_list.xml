@@ -30,9 +30,9 @@
             android:layout_gravity="center"
             android:gravity="center"
             android:paddingHorizontal="16dp"
-            android:drawableTop="@drawable/optic_device"
+            app:drawableTopCompat="@drawable/optic_device"
             android:drawablePadding="14dp"
-            android:drawableTint="@color/optical_blue"
+            app:drawableTint="@color/optical_blue"
             android:text="@string/optic_no_instrument" />
     </FrameLayout>
 

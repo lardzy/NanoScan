@@ -1,8 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="screening_title">快速筛查</string>
-    <string name="screening_entry">本机快速筛查  ›</string>
-    <string name="screening_hint">导入 CSV · 单条或多测点</string>
     <string name="screening_device">NIR-R210</string>
     <string name="screening_back">返回</string>
     <string name="screening_history">记录</string>
