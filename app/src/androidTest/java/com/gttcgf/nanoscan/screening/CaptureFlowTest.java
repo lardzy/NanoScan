@@ -3,6 +3,8 @@ package com.gttcgf.nanoscan.screening;
 import android.content.Context;
 import android.content.Intent;
 import android.content.ServiceConnection;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Rect;
 import android.view.View;
 import android.os.Bundle;
@@ -36,6 +38,7 @@ import java.util.List;
 import com.gttcgf.nanoscan.ScanViewActivity;
 import com.gttcgf.nanoscan.r210.R210Scan;
 import com.gttcgf.nanoscan.sdk.ScanSdkRepository;
+import com.gttcgf.nanoscan.ui.OpticalView;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -88,7 +91,8 @@ public final class CaptureFlowTest {
             ISCNIRScanSDK.ScanConfigInfo.sectionNumPatterns = new int[]{228};
             ISCNIRScanSDK.ScanConfigInfo.sectionNumRepeats = new int[]{6};
             Runnable deliver = () -> broadcasts.sendBroadcast(new Intent(ISCNIRScanSDK.SCAN_DATA));
-            if (captureLayout()) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(deliver, 2100);
+            if (previewMotion() || captureLayout()) new android.os.Handler(android.os.Looper.getMainLooper())
+                    .postDelayed(deliver, previewMotion() ? 3400 : 2100);
             else deliver.run();
         }
 
@@ -205,6 +209,59 @@ public final class CaptureFlowTest {
                 new DeviceItem("test", 0, "NIR-R210", "NIR-R210", "00:00:00:00:00:01", ""));
     }
 
+    @Test public void opticalMotionRespectsSystemSettingAndInactivePages() {
+        interceptTransport(new Transport(context, new ISCNIRScanSDK.ScanResults[0]));
+        try (ActivityScenario<ScanViewActivity> page = ActivityScenario.launch(scanIntent())) {
+            boolean motion = android.animation.ValueAnimator.areAnimatorsEnabled();
+            String expected = InstrumentationRegistry.getArguments().getString("expectMotion");
+            if (expected != null) assertEquals(Boolean.parseBoolean(expected), motion);
+            SystemClock.sleep(560);
+            assertMoving(page, motion);
+            page.onActivity(host -> ((OpticalView) host.findViewById(R.id.optics)).setActive(false));
+            assertMoving(page, false);
+            page.onActivity(host -> {
+                OpticalView optics = host.findViewById(R.id.optics);
+                optics.setScene(OpticalView.Scene.CAPTURE);
+                optics.setActive(true);
+            });
+            assertMoving(page, motion);
+            page.onActivity(host -> {
+                OpticalView optics = host.findViewById(R.id.optics);
+                optics.setActive(false);
+                optics.setScene(OpticalView.Scene.READY);
+                optics.setActive(true);
+            });
+            assertMoving(page, false);
+        } finally {
+            runner.useDefaultInterceptingActivityFactory();
+        }
+    }
+
+    // Compare only the optical surface. Clock, signals and status bar are not part of the animation.
+    private void assertMoving(ActivityScenario<ScanViewActivity> page, boolean moving) {
+        Bitmap first = opticalFrame(page);
+        SystemClock.sleep(365);
+        Bitmap second = opticalFrame(page);
+        try {
+            assertEquals("Unexpected change in the optical surface", !moving, first.sameAs(second));
+        } finally {
+            first.recycle();
+            second.recycle();
+        }
+    }
+
+    private Bitmap opticalFrame(ActivityScenario<ScanViewActivity> page) {
+        Bitmap frame = Bitmap.createBitmap(175, 175, Bitmap.Config.ARGB_8888);
+        page.onActivity(host -> {
+            View view = host.findViewById(R.id.optics);
+            assertTrue(view.hasWindowFocus() && view.getWidth() > 0 && view.getHeight() > 0);
+            Canvas canvas = new Canvas(frame);
+            canvas.scale(frame.getWidth() / (float) view.getWidth(), frame.getHeight() / (float) view.getHeight());
+            view.draw(canvas);
+        });
+        return frame;
+    }
+
     @Test public void lateStatusCannotAddAnUnverifiedPointAndRetryWorks() throws Exception {
         verifyPair(true, false);
     }
@@ -232,14 +289,18 @@ public final class CaptureFlowTest {
             }
             scan(scenario, 1);
             reportView(scenario, "52.7%", false);
+            holdForPreview(2200);
             reportView(scenario, "追加测点", true);
             scenario.onActivity(host -> assertEquals("同一样品 · 第 2 条",
                     ((TextView) host.findViewById(R.id.screening_state)).getText().toString()));
             if (interrupt) verifyTimedOutAppend(scenario, fake);
+            holdForPreview(1500);
             scan(scenario, 2);
             reportView(scenario, "49.3%", false);
+            holdForPreview(2600);
             reportView(scenario, "测点 2", true);
             reportView(scenario, "35.2%", false);
+            holdForPreview(1800);
             assertEquals(interrupt ? 3 : 2, fake.count);
         } finally {
             runner.useDefaultInterceptingActivityFactory();
@@ -374,6 +435,7 @@ public final class CaptureFlowTest {
         });
         runner.waitForIdleSync();
         screenshot("connecting");
+        holdForPreview(2700);
         scenario.onActivity(host -> {
             try {
                 // Simulate entering calibration without starting the BLE handshake.
@@ -406,6 +468,7 @@ public final class CaptureFlowTest {
         });
         runner.waitForIdleSync();
         screenshot("calibration");
+        holdForPreview(1900);
         scenario.onActivity(host -> {
             TextView text = host.findViewById(R.id.tv_load_calibration);
             assertTrue(text.isShown());
@@ -439,6 +502,7 @@ public final class CaptureFlowTest {
         });
         runner.waitForIdleSync();
         screenshot("ready");
+        holdForPreview(1650);
     }
 
     private void verifyTimedOutAppend(ActivityScenario<ScanViewActivity> scenario, Transport fake) throws Exception {

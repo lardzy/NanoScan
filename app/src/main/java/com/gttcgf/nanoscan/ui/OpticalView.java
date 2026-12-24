@@ -10,9 +10,13 @@ import android.graphics.RadialGradient;
 import android.graphics.Shader;
 import android.graphics.SweepGradient;
 import android.graphics.drawable.Drawable;
+import android.os.Build;
+import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
-import android.view.animation.LinearInterpolator;
+import android.view.animation.AnimationUtils;
+
+import androidx.appcompat.content.res.AppCompatResources;
 
 import com.gttcgf.nanoscan.R;
 
@@ -25,7 +29,7 @@ public final class OpticalView extends View {
     public enum Scene { CONNECT, SYNC, READY, CAPTURE, REFERENCE, ANALYZE, POINTS }
     private static final float TAU = (float) (2 * Math.PI);
     private static final Shader.TileMode CLAMP = Shader.TileMode.CLAMP;
-    private final ValueAnimator clock = ValueAnimator.ofFloat(0f, 1f);
+    private static final long LOOP_MILLIS = 6400;
     private final ValueAnimator dissolve = ValueAnimator.ofFloat(0f, 1f);
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Path path = new Path();
@@ -41,7 +45,21 @@ public final class OpticalView extends View {
     private Scene previous;
     private float previousPhase, mix = 1f;
     private float phase = .18f;
-    private long lastFrame = -100;
+    private long lastFrame;
+    private float durationScale;
+    private boolean running, framePending;
+    private final Runnable drawNextFrame = () -> {
+        framePending = false;
+        if (!running) return;
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            updateAnimation();
+            return;
+        }
+        long now = AnimationUtils.currentAnimationTimeMillis();
+        phase = (phase + Math.max(0, now - lastFrame) / (LOOP_MILLIS * durationScale)) % 1f;
+        lastFrame = now;
+        invalidate();
+    };
 
     public OpticalView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -50,18 +68,6 @@ public final class OpticalView extends View {
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         brush.setStrokeCap(Paint.Cap.ROUND);
         brush.setStrokeJoin(Paint.Join.ROUND);
-        clock.setDuration(6400);
-        clock.setRepeatCount(ValueAnimator.INFINITE);
-        clock.setInterpolator(new LinearInterpolator());
-        clock.addUpdateListener(animation -> {
-            // These are slow-moving light fields. Sample elapsed time at about 30 fps
-            // to leave headroom for BLE callbacks, charts and touch on older phones.
-            long now = animation.getCurrentPlayTime();
-            if (now >= lastFrame && now - lastFrame < 29) return;
-            lastFrame = now;
-            phase = animation.getAnimatedFraction();
-            invalidate();
-        });
         dissolve.setDuration(420);
         dissolve.addUpdateListener(animation -> {
             mix = animation.getAnimatedFraction();
@@ -101,8 +107,7 @@ public final class OpticalView extends View {
 
     @Override protected void onDetachedFromWindow() {
         visible = false;
-        clock.cancel();
-        dissolve.cancel();
+        updateAnimation();
         super.onDetachedFromWindow();
     }
 
@@ -115,10 +120,18 @@ public final class OpticalView extends View {
         boolean enabled = canAnimate();
         if (!enabled && dissolve.isStarted()) dissolve.end();
         boolean animate = enabled && scene != Scene.READY;
-        if (animate && !clock.isStarted()) {
-            clock.start();
-        } else if (!animate && clock.isStarted()) {
-            clock.cancel();
+        if (animate == running) return;
+        running = animate;
+        if (running) {
+            durationScale = Build.VERSION.SDK_INT >= 33 ? ValueAnimator.getDurationScale()
+                    : Settings.Global.getFloat(getContext().getContentResolver(),
+                            Settings.Global.ANIMATOR_DURATION_SCALE, 1f);
+            durationScale = Math.max(.01f, durationScale);
+            lastFrame = AnimationUtils.currentAnimationTimeMillis();
+            invalidate();
+        } else {
+            removeCallbacks(drawNextFrame);
+            framePending = false;
         }
     }
 
@@ -141,6 +154,12 @@ public final class OpticalView extends View {
     @Override protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
         if (w <= 0 || h <= 0) return;
+        // Queue only after drawing. A busy renderer must not accumulate frame callbacks.
+        // Wait for the next vsync beyond 26 ms (~30 fps at 60/90/120 Hz).
+        if (running && !framePending) {
+            framePending = true;
+            postOnAnimationDelayed(drawNextFrame, 26);
+        }
         if (scene == Scene.POINTS) {
             point(c, .35f*w, .72f*h, phase*2 % 1);
             point(c, .74f*w, .37f*h, (phase*2 + .5f) % 1);
@@ -254,7 +273,7 @@ public final class OpticalView extends View {
     /** Local coordinates in units of the prism's half-width. */
     private final class Prism {
         // WebP stores only the ray-traced glass. The beam, spectrum and caustics are live.
-        private final Drawable glass = getResources().getDrawable(R.drawable.optic_prism, getContext().getTheme());
+        private final Drawable glass = AppCompatResources.getDrawable(getContext(), R.drawable.optic_prism);
         private final Shader beam = new LinearGradient(0, -.085f, 0, .085f,
                 new int[]{0x0032b5ff,0x5171d6ff,0xccbcf5ff,0xf9ffffff,0xccbcf5ff,0x5171d6ff,0x0032b5ff},
                 new float[]{0,.32f,.44f,.5f,.56f,.68f,1},CLAMP);

@@ -21,6 +21,15 @@ public final class VisualChecks {
         return "true".equals(InstrumentationRegistry.getArguments().getString("captureLayout"));
     }
 
+    /** Pacing for optional emulator screen recordings only. Never delays the real scan flow. */
+    public static boolean previewMotion() {
+        return "true".equals(InstrumentationRegistry.getArguments().getString("previewMotion"));
+    }
+
+    public static void holdForPreview(long millis) {
+        if (previewMotion()) android.os.SystemClock.sleep(millis);
+    }
+
     public static void screenshot(String state) throws IOException {
         if (!captureLayout()) return;
         android.os.SystemClock.sleep(690);
