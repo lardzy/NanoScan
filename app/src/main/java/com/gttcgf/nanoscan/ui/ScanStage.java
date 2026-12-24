@@ -3,11 +3,16 @@ package com.gttcgf.nanoscan.ui;
 import android.animation.ValueAnimator;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.LinearLayout;
 
 import androidx.annotation.StringRes;
+import androidx.core.widget.NestedScrollView;
 
 import com.gttcgf.nanoscan.R;
 import com.gttcgf.nanoscan.databinding.ActivityScanViewBinding;
+
+import static android.view.ViewGroup.LayoutParams.MATCH_PARENT;
+import static android.view.ViewGroup.LayoutParams.WRAP_CONTENT;
 
 /** Keeps decorative optics, connection messages and measured plots mutually exclusive. */
 public final class ScanStage {
@@ -16,6 +21,35 @@ public final class ScanStage {
     private boolean connected;
     private boolean acquiring;
     private boolean hasPlot;
+
+    /** Split the existing hierarchy before attachment. The chart and the controls
+     * scroll independently so that wrapped labels cannot push progress out of view. */
+    public static void arrange(ActivityScanViewBinding ui) {
+        if (!ui.main.getResources().getBoolean(R.bool.scan_two_panes)) return;
+
+        ui.main.setOrientation(LinearLayout.HORIZONTAL);
+        ui.main.setBaselineAligned(false);
+        ui.scanScroll.setLayoutParams(new LinearLayout.LayoutParams(0, MATCH_PARENT, .46f));
+
+        LinearLayout settings = new LinearLayout(ui.main.getContext());
+        settings.setOrientation(LinearLayout.VERTICAL);
+        settings.setGravity(Gravity.CENTER_VERTICAL);
+        for (View item : new View[] {ui.llTopComponents, ui.llPredictResult,
+                ui.screeningControls, ui.saveCapture, ui.rvFunctionList}) {
+            ui.scanBody.removeView(item);
+            settings.addView(item);
+        }
+        NestedScrollView scroll = new NestedScrollView(ui.main.getContext());
+        scroll.setFillViewport(true);
+        scroll.addView(settings, MATCH_PARENT, WRAP_CONTENT);
+
+        LinearLayout actions = new LinearLayout(ui.main.getContext());
+        actions.setOrientation(LinearLayout.VERTICAL);
+        actions.addView(scroll, new LinearLayout.LayoutParams(MATCH_PARENT, 0, 1));
+        ui.main.removeView(ui.startScanButton);
+        actions.addView(ui.startScanButton);
+        ui.main.addView(actions, new LinearLayout.LayoutParams(0, MATCH_PARENT, .54f));
+    }
 
     public ScanStage(ActivityScanViewBinding ui, String device) {
         this.ui = ui;

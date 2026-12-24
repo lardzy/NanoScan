@@ -476,7 +476,11 @@ public final class CaptureFlowTest {
             Rect message = new Rect(), modes = new Rect();
             assertTrue(text.getGlobalVisibleRect(message));
             assertTrue(host.findViewById(R.id.rv_function_list).getGlobalVisibleRect(modes));
-            assertTrue(message.bottom <= modes.top);
+            if (host.getResources().getBoolean(R.bool.scan_two_panes)) {
+                assertTrue(message.right <= modes.left || modes.right <= message.left);
+            } else {
+                assertTrue(message.bottom <= modes.top);
+            }
             assertTrue(message.height() >= text.getLayout().getHeight());
             try {
                 Field model = ScanViewActivity.class.getDeclaredField("model_name");
@@ -497,6 +501,20 @@ public final class CaptureFlowTest {
             assertFalse(host.findViewById(R.id.scan_charts).isShown());
             assertFalse(host.findViewById(R.id.ll_load_calibration).isShown());
             assertTrue(host.findViewById(R.id.screening_controls).isShown());
+            if ("true".equals(InstrumentationRegistry.getArguments().getString("expectAllControls"))) {
+                View modes = host.findViewById(R.id.rv_function_list);
+                Rect visible = new Rect();
+                assertTrue(modes.getGlobalVisibleRect(visible));
+                assertEquals("Mode grid extends below the viewport", modes.getHeight(), visible.height());
+            }
+            if (host.getResources().getBoolean(R.bool.scan_two_panes)) {
+                Rect stage = new Rect(), actions = new Rect();
+                assertTrue(host.findViewById(R.id.scan_display).getGlobalVisibleRect(stage));
+                View route = host.findViewById(R.id.screening_controls);
+                assertTrue(route.getGlobalVisibleRect(actions));
+                assertFalse(Rect.intersects(stage, actions));
+                assertEquals(route.getHeight(), actions.height());
+            }
             assertEquals("90%", ((TextView) host.findViewById(R.id.tv_battery_level_value)).getText().toString());
             assertTrue(host.findViewById(R.id.start_scan_button).isEnabled());
         });

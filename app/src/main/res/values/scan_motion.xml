@@ -1,8 +1,12 @@
 <resources>
+    <bool name="scan_two_panes">false</bool>
     <string name="scan_no_value">—</string>
     <dimen name="scan_stage_min_height">144dp</dimen>
     <dimen name="scan_mode_min_height">48dp</dimen>
     <dimen name="scan_stage_gap">7dp</dimen>
+    <dimen name="scan_action_gap">10dp</dimen>
+    <dimen name="scan_battery_size">19sp</dimen>
+    <dimen name="scan_mode_margin">4dp</dimen>
     <dimen name="scan_mode_padding">6dp</dimen>
     <dimen name="scan_mode_font">13sp</dimen>
     <dimen name="scan_mode_icon">18dp</dimen>
@@ -14,7 +18,7 @@
     <string name="scan_sync">同步仪器数据</string>
     <string name="scan_warming">正在预热光源</string>
     <string name="scan_ready">仪器已就绪</string>
-    <string name="scan_ready_hint">将布样贴合采集口，保持平稳</string>
+    <string name="scan_ready_hint">布样贴合采集口，保持平稳</string>
     <string name="scan_ref_hint">请准备参比白板，确认采集口清洁</string>
     <string name="scan_preparing">准备采集</string>
     <string name="scan_in_progress">正在采集光谱</string>

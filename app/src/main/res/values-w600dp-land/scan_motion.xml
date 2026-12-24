@@ -1,0 +1,12 @@
+<resources>
+    <!-- Two columns use the compact button metrics because each has about half the width. -->
+    <bool name="scan_two_panes">true</bool>
+    <dimen name="scan_mode_padding">5dp</dimen>
+    <dimen name="scan_stage_gap">3dp</dimen>
+    <dimen name="scan_action_gap">4dp</dimen>
+    <dimen name="scan_battery_size">15sp</dimen>
+    <dimen name="scan_mode_margin">3dp</dimen>
+    <string name="scan_ready_hint">贴合采集口，保持平稳</string>
+    <dimen name="scan_mode_font">13sp</dimen>
+    <dimen name="scan_mode_icon">18dp</dimen>
+</resources>

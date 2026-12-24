@@ -17,6 +17,7 @@
         android:fillViewport="true">
 
         <LinearLayout
+            android:id="@+id/scan_body"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical">
@@ -81,6 +82,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/remaining_battery_level"
+                        android:includeFontPadding="false"
                         android:textColor="@color/subtle_ink"
                         android:textSize="12sp" />
 
@@ -88,7 +90,8 @@
                         android:id="@+id/tv_battery_level_value"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:textSize="19sp"
+                        android:includeFontPadding="false"
+                        android:textSize="@dimen/scan_battery_size"
                         android:textStyle="bold" />
                 </LinearLayout>
 
@@ -117,6 +120,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="@string/spectral_reference_update_time"
+                        android:includeFontPadding="false"
                         android:textColor="@color/subtle_ink"
                         android:textSize="12sp" />
 
@@ -126,6 +130,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="3dp"
                         android:text="@string/spectral_reference_update_time_value"
+                        android:includeFontPadding="false"
                         android:textSize="12sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -459,7 +464,7 @@
         android:id="@+id/start_scan_button"
         style="@style/OpticAction"
         android:layout_marginHorizontal="16dp"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="@dimen/scan_action_gap"
         android:layout_marginBottom="@dimen/scan_stage_gap"
         android:text="@string/scan_not_ready" />
 </LinearLayout>

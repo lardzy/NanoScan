@@ -323,6 +323,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         Log.e(TAG, "扫描页-onCreate called.");
         EdgeToEdge.enable(this);
         binding = ActivityScanViewBinding.inflate(getLayoutInflater());
+        ScanStage.arrange(binding);
         setContentView(binding.getRoot());
         mContext = this;
         scanViewModel = new ViewModelProvider(this).get(ScanViewModel.class);
@@ -333,7 +334,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         deviceRepository = new DeviceRepository(this);
         userSessionRepository = new UserSessionRepository(this);
         ViewCompat.setOnApplyWindowInsetsListener(binding.main, (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
