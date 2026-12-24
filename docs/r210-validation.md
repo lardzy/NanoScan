@@ -1,6 +1,6 @@
 # NIR-R210 本机快筛 · 验证记录
 
-[返回使用说明](../README.md)　·　Android 0.10.2　·　模型 NIRQ-R210-1.0　·　2026-12-23
+[返回使用说明](../README.md)　·　Android 0.11.0　·　模型 NIRQ-R210-1.0　·　2026-12-25
 
 ## 一条和两条光谱的差别
 
@@ -75,6 +75,28 @@ flowchart TD
 
 ## 构建与设备测试
 
+### 0.11.0 光谱界面与现场版
+
+本轮使用工程代码 `5604c12`。安装包 `dist/NanoScan-0.11.0-field.apk` 沿用 `com.gttcgf.nanoscan`，版本代码 7，保留开发者会话入口，系统可调试标志关闭。正式 Release 构建关闭该入口。现场包 SHA-256 为 `fd07aab51eb0336b60f0128539a9cc314e3be711c5c5fd5a5fd12149a56741b5`。
+
+| 项目 | 验证方法与结果 |
+|---|---|
+| 构建 | Field、Debug 各 17 项 JVM 测试通过。现场包、调试包、仪器化测试包和未签名 Release 完成构建。三种构建类型分别有 0 个 Lint 错误、93 个警告。以相同环境重跑 0.10.2 得到 156 个警告 |
+| 启动与查找 | 测试首次指南与首页回看的不同出口、滑动换页、重建后页码、输入校验和蓝牙关闭提示。在首页用测试地址尾号 `0611` 筛到一台，增加条件后得到空结果，清空后恢复两台。键盘搜索键可收起输入面板 |
+| 连接与采集 | 在真实 Activity 上接入测试传输层，模拟分段同步、连接中断和重复回调。验证断连只弹一次，未就绪不能扫描，超时后可重试，迟到的状态不能添加未经确认的测点 |
+| 快筛与仅采集 | 两条内置 Column 光谱经过 SDK 数据广播进入本机模型。验证追加、切换整布/测点、指定组分、保存、检索、四种曲线预览、删除确认和参比取消。覆盖本机与服务器入口切换，未提交线上请求 |
+| 动画与状态 | 用 365 ms 间隔采样光学画面的像素。开启动画时连接与采集画面随时间变化，隐藏页和就绪画面静止。关闭动画后仍有光路、文字、进度和可用操作 |
+| 小屏与横屏 | 320 × 560 dp、字体 130% 下检查提示换行、固定按钮和弹窗。宽横屏以及 600 × 320 dp、字体 130% 下检查双栏，验证同步计数与选项互不遮挡。横屏左栏显示光谱，右栏独立滚动 |
+| 4 KB 与 16 KB | 两台 Android 16（API 36.1）ARM64 模拟器分别通过全部 19 项仪器化测试。JNI 验证加载原厂库并对 Column 和 Hadamard 配置编码及解码。上一个真机版本的实际连接和扫描证据见下一节 |
+
+**覆盖升级**　在独立的 16 KB 模拟器中准备两条模拟仪器记录，用 0.10.2 现场版保存双测点 Column 示例，再覆盖安装本次现场版。两条仪器记录与存档仍可访问，整布估计仍为聚酯纤维 49.3%、棉 46.2%、氨纶 4.5%。这些数字来自内置示例，无法据此推断未知布样的误差。分别读回 4 KB 和 16 KB 模拟器已安装的 base.apk，两者的 SHA-256 都与交付包一致。
+
+**兼容提示**　APK 签名和 `zipalign -c -P 16 -v 4` 校验通过。包内的 7 个 `assets/r210` 文件和 7 个原生库逐项与 0.10.2 比对，内容相同。ARM64 `libdlpspec.so` 的 ELF 加载段仍按 4 KB 对齐。16 KB 模拟器在冷启动时能复现系统警告，确认后由系统兼容模式运行。应用没有替换厂商库。验证没有涉及关闭兼容模式的 16 KB 设备。
+
+**复核范围**　该版记录使用模拟器、测试账号数据和内置光谱。连接与扫描演示替换蓝牙传输层以便重复观察界面，显示时间由测试控制。没有触发真实仪器扫描、改变参比或上传用户光谱。新版本仍需在手机和 NIR-R210 上复核现场连接与真实按键采集。
+
+<img src="images/scan-small.png" width="250" alt="320 dp 宽、字体 130% 下关闭动画仍可读的同步进度">
+
 ### 0.10.2 现场版真机验收
 
 测试使用小米 15 Pro，Android 17（API 37），ARM64，系统页大小 4 KB。沿用原包名 `com.gttcgf.nanoscan` 和本机签名，从 0.10.1 覆盖安装 `field` 版本（版本代码 6）。开发者登录入口保留，系统调试标志关闭。安装后读取的 APK 与本地交付文件 SHA-256 一致。
@@ -132,7 +154,7 @@ flowchart TD
 ```sh
 ./gradlew :app:testFieldUnitTest :app:assembleField :app:lintField
 ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
-./gradlew :app:assembleRelease
+./gradlew :app:assembleRelease :app:lintRelease
 RESEARCH=/path/to/nir-quantification-research
 PYTHON="$RESEARCH/.venv/bin/python"
 OUT="$(mktemp -d)"
@@ -151,3 +173,15 @@ adb -s "$SERIAL" install -r app/build/outputs/apk/debug/app-debug.apk
 adb -s "$SERIAL" install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
 adb -s "$SERIAL" shell am instrument -w com.gttcgf.nanoscan.test/androidx.test.runner.AndroidJUnitRunner
 ```
+
+**复查动效和布局**　在独立测试模拟器上先用 `adb -s "$SERIAL" shell getconf PAGE_SIZE` 核对 4096 或 16384。在系统设置中开启动画后使用 `-e expectMotion true`，关闭时改成 `false`。以下命令仅针对测试包。`expectAllControls` 用来检查指定尺寸下全部采集选项是否落在当前可见区域。屏幕较小或字体额外放大时，产品本身支持滚动。
+
+```sh
+RUNNER=com.gttcgf.nanoscan.test/androidx.test.runner.AndroidJUnitRunner
+FLOW=com.gttcgf.nanoscan.screening.CaptureFlowTest
+adb -s "$SERIAL" shell am instrument -w -e expectMotion true -e expectAllControls true "$RUNNER"
+adb -s "$SERIAL" shell am instrument -w -e class "$FLOW#twoScansThroughBroadcastsAndExplicitAppend" -e captureLayout true "$RUNNER"
+adb -s "$SERIAL" exec-out run-as com.gttcgf.nanoscan cat cache/calibration.png > calibration.png
+```
+
+`captureLayout` 会把关键帧存入调试应用缓存。单独使用 `-e previewMotion true` 可延长模拟传输时各状态的停留时间，便于录屏。现场版没有这些测试开关。录制帧率和示例时长无法反映具体手机的渲染性能或仪器采集耗时。
