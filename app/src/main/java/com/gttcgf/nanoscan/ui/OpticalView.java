@@ -26,6 +26,7 @@ public final class OpticalView extends View {
     private static final float TAU = (float) (2 * Math.PI);
     private static final Shader.TileMode CLAMP = Shader.TileMode.CLAMP;
     private final ValueAnimator clock = ValueAnimator.ofFloat(0f, 1f);
+    private final ValueAnimator dissolve = ValueAnimator.ofFloat(0f, 1f);
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Path path = new Path();
     private final float density;
@@ -34,10 +35,13 @@ public final class OpticalView extends View {
             0xffffffff, 0xc8dbfbff, 0x536acaff, 0x16369dff, 0x003376ff},
             new float[]{0, .04f, .15f, .47f, 1}, CLAMP);
     private final Shader light = new RadialGradient(0, 0, 1, 0x5053a6ff, 0x0016419c, CLAMP);
-    private Shader background, thread, sweep, ruler;
+    private Shader background, thread, sweep, ruler, lowerEdge;
     private boolean visible, active = true;
     private Scene scene = Scene.CONNECT;
+    private Scene previous;
+    private float previousPhase, mix = 1f;
     private float phase = .18f;
+    private long lastFrame = -100;
 
     public OpticalView(Context context, AttributeSet attrs) {
         super(context, attrs);
@@ -50,15 +54,31 @@ public final class OpticalView extends View {
         clock.setRepeatCount(ValueAnimator.INFINITE);
         clock.setInterpolator(new LinearInterpolator());
         clock.addUpdateListener(animation -> {
+            // These are slow-moving light fields. Sample elapsed time at about 30 fps
+            // to leave headroom for BLE callbacks, charts and touch on older phones.
+            long now = animation.getCurrentPlayTime();
+            if (now >= lastFrame && now - lastFrame < 29) return;
+            lastFrame = now;
             phase = animation.getAnimatedFraction();
+            invalidate();
+        });
+        dissolve.setDuration(420);
+        dissolve.addUpdateListener(animation -> {
+            mix = animation.getAnimatedFraction();
             invalidate();
         });
     }
 
     public void setScene(Scene next) {
         if (scene == next) return;
+        boolean transition = canAnimate() && scene != Scene.POINTS && next != Scene.POINTS;
+        dissolve.cancel();
+        previous = scene;
+        previousPhase = phase;
+        mix = 1f;
         scene = next;
         updateAnimation();
+        if (transition) dissolve.start();
         invalidate();
     }
 
@@ -82,12 +102,19 @@ public final class OpticalView extends View {
     @Override protected void onDetachedFromWindow() {
         visible = false;
         clock.cancel();
+        dissolve.cancel();
         super.onDetachedFromWindow();
     }
 
+    private boolean canAnimate() {
+        return active && visible && isAttachedToWindow() && hasWindowFocus()
+                && ValueAnimator.areAnimatorsEnabled() && !isInEditMode();
+    }
+
     private void updateAnimation() {
-        boolean animate = active && visible && isAttachedToWindow() && hasWindowFocus()
-                && scene != Scene.READY && ValueAnimator.areAnimatorsEnabled() && !isInEditMode();
+        boolean enabled = canAnimate();
+        if (!enabled && dissolve.isStarted()) dissolve.end();
+        boolean animate = enabled && scene != Scene.READY;
         if (animate && !clock.isStarted()) {
             clock.start();
         } else if (!animate && clock.isStarted()) {
@@ -108,6 +135,7 @@ public final class OpticalView extends View {
                 new float[]{0, .58f, .8f, .849f, 1}, CLAMP);
         ruler = new LinearGradient(0, 0, 0, h, new int[]{
                 0x00c2faff, 0xf2e9ffff, 0x00b1f3ff}, null, CLAMP);
+        lowerEdge = new LinearGradient(0, h * .8f, 0, h, 0x00091328, 0xff091328, CLAMP);
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -120,11 +148,24 @@ public final class OpticalView extends View {
         }
         fill(background, 255);
         c.drawRect(0,0,w,h,brush);
-        if (scene == Scene.CONNECT || scene == Scene.SYNC) {
-            if (prism != null) prism.draw(c, w, h, phase);
-        } else {
-            fibers(c,w,h, scene == Scene.READY ? .28f : phase);
+        if (mix < 1f) {
+            drawLayer(c, w, h, previous, previousPhase, 1f - mix);
         }
+        drawLayer(c, w, h, scene, phase, mix);
+        fill(lowerEdge, 255);
+        c.drawRect(0, .8f*h, w, h, brush);
+    }
+
+    private void drawLayer(Canvas canvas, float width, float height, Scene mode, float time, float opacity) {
+        if (opacity <= 0) return;
+        // Only the short transition needs a compositing layer. Steady loops draw directly.
+        if (opacity < 1) canvas.saveLayerAlpha(0, 0, width, height, Math.round(255 * opacity));
+        if (mode == Scene.CONNECT || mode == Scene.SYNC) {
+            prism.draw(canvas, width, height, time, mode == Scene.SYNC);
+        } else {
+            fibers(canvas, width, height, mode == Scene.READY ? .28f : time, mode);
+        }
+        if (opacity < 1) canvas.restore();
     }
 
     private void point(Canvas c, float x, float y, float t) {
@@ -135,11 +176,11 @@ public final class OpticalView extends View {
         c.drawCircle(x,y,(10+22*t)*density,brush);
     }
 
-    private void fibers(Canvas c, float w, float h, float t) {
+    private void fibers(Canvas c, float w, float h, float t, Scene scene) {
         float extent = Math.min(h, .84f*w);
         float mid = h*.5f, angle = t*TAU;
         boolean reference = scene == Scene.REFERENCE;
-        float motion = scene == Scene.READY ? .52f : 1f;
+        float motion = scene == Scene.READY ? Math.max(.52f, Math.min(.86f, w/h*.4f)) : 1f;
         float amp = extent * (reference ? .26f : .43f) * motion;
         float crest = .61f + .045f*(float)Math.sin(angle);
         float drift = .065f*(float)Math.sin(2*angle);
@@ -227,7 +268,7 @@ public final class OpticalView extends View {
             glass.setFilterBitmap(true);
         }
 
-        void draw(Canvas c, float w, float h, float t) {
+        void draw(Canvas c, float w, float h, float t, boolean syncing) {
             float r = Math.min(w*.231f,h*.384f);
             float pulse = .5f-.5f*(float)Math.cos(TAU*t*2);
             float center = w*.439f;
@@ -261,7 +302,7 @@ public final class OpticalView extends View {
 
             c.save();
             c.translate(exitX,exitY);
-            float open = scene == Scene.SYNC ? .88f+.11f*pulse : .58f+.26f*pulse;
+            float open = syncing ? .88f+.11f*pulse : .58f+.26f*pulse;
             c.scale(1,open);
             c.rotate(-6f);
             fill(fan, (int)(215+40*pulse));

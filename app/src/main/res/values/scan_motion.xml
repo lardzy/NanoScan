@@ -1,0 +1,49 @@
+<resources>
+    <string name="scan_no_value">—</string>
+    <dimen name="scan_stage_min_height">144dp</dimen>
+    <dimen name="scan_mode_min_height">48dp</dimen>
+    <dimen name="scan_stage_gap">7dp</dimen>
+    <dimen name="scan_mode_padding">6dp</dimen>
+    <dimen name="scan_mode_font">13sp</dimen>
+    <dimen name="scan_mode_icon">18dp</dimen>
+    <string name="scan_handshake">已发现仪器，正在建立连接</string>
+    <string name="scan_title">光谱采集</string>
+    <string name="scan_connecting">正在连接仪器</string>
+    <string name="scan_looking">请将 %1$s 放在手机附近</string>
+    <string name="scan_sync">同步仪器数据</string>
+    <string name="scan_warming">正在预热光源</string>
+    <string name="scan_ready">仪器已就绪</string>
+    <string name="scan_ready_hint">将布样贴合采集口，保持平稳</string>
+    <string name="scan_ref_hint">请准备参比白板，确认采集口清洁</string>
+    <string name="scan_preparing">准备采集</string>
+    <string name="scan_in_progress">正在采集光谱</string>
+    <string name="scan_ref_in_progress">正在采集参比</string>
+    <string name="scan_hold">请保持布样稳定</string>
+    <string name="scan_hold_reference">请保持参比白板稳定</string>
+    <string name="scan_received">光谱已接收</string>
+    <string name="scan_status">正在核对仪器状态</string>
+    <string name="scan_predicting">服务器分析中</string>
+    <string name="scan_awaiting_server">正在等待单条光谱的预测结果</string>
+    <string name="scan_ref_mode">更新参比</string>
+    <string name="scan_only_mode">仅采集光谱</string>
+    <string name="scan_factory">使用出厂参比</string>
+    <string name="scan_reference_group">参比设置</string>
+    <string name="scan_busy">正在采集</string>
+    <string name="scan_not_ready">等待仪器就绪</string>
+    <string name="scan_device_status">检查仪器状态</string>
+    <string name="scan_complete">采集完成</string>
+    <string name="scan_enable_bt">打开手机蓝牙后再搜索附近的仪器。</string>
+    <string name="scan_nearby">查找附近的仪器</string>
+    <string name="scan_turn_on">请打开仪器电源并靠近手机</string>
+    <string name="scan_select_hint">请核对仪器名称和蓝牙地址</string>
+    <style name="ScanPanelTitle" parent="OpticHeading">
+        <item name="android:textSize">18sp</item>
+        <item name="android:textColor">@color/white</item>
+    </style>
+    <style name="ScanPanelCaption" parent="OpticLabel">
+        <item name="android:textColor">#C2D3F1</item>
+        <item name="android:textSize">13sp</item>
+        <item name="android:layout_marginTop">5dp</item>
+        <item name="android:gravity">center</item>
+    </style>
+</resources>

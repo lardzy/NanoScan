@@ -51,6 +51,10 @@ public final class CaptureFlowTest {
             (MonitoringInstrumentation) InstrumentationRegistry.getInstrumentation();
     private final Context context = runner.getTargetContext();
 
+    private static boolean captureLayout() {
+        return "true".equals(InstrumentationRegistry.getArguments().getString("captureLayout"));
+    }
+
     private static final class Transport extends ScanSdkRepository {
         private final LocalBroadcastManager broadcasts;
         private final ISCNIRScanSDK.ScanResults[] sequence;
@@ -78,7 +82,9 @@ public final class CaptureFlowTest {
             ISCNIRScanSDK.ScanConfigInfo.sectionScanType = new byte[]{0};
             ISCNIRScanSDK.ScanConfigInfo.sectionNumPatterns = new int[]{228};
             ISCNIRScanSDK.ScanConfigInfo.sectionNumRepeats = new int[]{6};
-            broadcasts.sendBroadcast(new Intent(ISCNIRScanSDK.SCAN_DATA));
+            Runnable deliver = () -> broadcasts.sendBroadcast(new Intent(ISCNIRScanSDK.SCAN_DATA));
+            if (captureLayout()) new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(deliver, 2100);
+            else deliver.run();
         }
 
         @Override public void getDeviceStatus() {
@@ -101,7 +107,14 @@ public final class CaptureFlowTest {
         activity.onActivity(host -> {
             View start = host.findViewById(R.id.start_scan_button);
             assertTrue(start.isEnabled() && start.isShown() && start.performClick());
+            assertFalse(start.isEnabled());
+            assertTrue(host.findViewById(R.id.motion_panel).isShown());
+            assertFalse(host.findViewById(R.id.scan_charts).isShown());
         });
+        if (captureLayout()) {
+            android.os.SystemClock.sleep(850);
+            screenshot("capturing" + count);
+        }
         assertTrue("No result after the device status callback", done.await(12, TimeUnit.SECONDS));
         runner.waitForIdleSync();
     }
@@ -152,7 +165,7 @@ public final class CaptureFlowTest {
             }
         });
         Intent launch = new Intent(context, ScanViewActivity.class).putExtra("deviceItem",
-                new DeviceItem("test", 0, "R210 test", "NIR-R210", "00:00:00:00:00:01", ""));
+                new DeviceItem("test", 0, "NIR-R210", "NIR-R210", "00:00:00:00:00:01", ""));
         try (ActivityScenario<ScanViewActivity> scenario = ActivityScenario.launch(launch)) {
             connect(scenario, fake);
             scan(scenario, 1);
@@ -173,7 +186,7 @@ public final class CaptureFlowTest {
 
     private void connect(ActivityScenario<ScanViewActivity> scenario, Transport fake) throws Exception {
         scenario.onActivity(host -> {
-            ((TextView) host.findViewById(R.id.tv_load_calibration)).setText(R.string.connected_to_the_device);
+            assertFalse(host.findViewById(R.id.start_scan_button).isEnabled());
             assertFalse(host.findViewById(R.id.screening_controls).isShown());
         });
         runner.waitForIdleSync();
@@ -187,7 +200,26 @@ public final class CaptureFlowTest {
             } catch (ReflectiveOperationException e) {
                 throw new AssertionError(e);
             }
-            ((TextView) host.findViewById(R.id.tv_load_calibration)).setText(R.string.calibration_coefficient_and_matrix_read_from_local);
+            LocalBroadcastManager bus = LocalBroadcastManager.getInstance(host);
+            TextView value = host.findViewById(R.id.tv_load_calibration_value);
+            bus.sendBroadcastSync(new Intent(ISCNIRScanSDK.ACTION_REQ_CAL_COEFF)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE_PACKET, true)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE, 0));
+            assertFalse(value.isShown());
+            bus.sendBroadcastSync(new Intent(ISCNIRScanSDK.ACTION_REQ_CAL_COEFF)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE_PACKET, true)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE, 64));
+            bus.sendBroadcastSync(new Intent(ISCNIRScanSDK.ACTION_REQ_CAL_COEFF)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE, 32));
+            assertEquals("16%", value.getText().toString());
+            bus.sendBroadcastSync(new Intent(ISCNIRScanSDK.ACTION_REQ_CAL_COEFF)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE, 32));
+            bus.sendBroadcastSync(new Intent(ISCNIRScanSDK.ACTION_REQ_CAL_MATRIX)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE_PACKET, true)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE, 8192));
+            bus.sendBroadcastSync(new Intent(ISCNIRScanSDK.ACTION_REQ_CAL_MATRIX)
+                    .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE, 4096));
+            assertEquals("49%", value.getText().toString());
         });
         runner.waitForIdleSync();
         screenshot("calibration");
@@ -214,11 +246,12 @@ public final class CaptureFlowTest {
         });
         runner.waitForIdleSync();
         scenario.onActivity(host -> {
-            DialogFragment ready = (DialogFragment) host.getSupportFragmentManager().findFragmentByTag("showDialog called.");
-            assertNotNull(ready);
-            ready.dismissNow();
+            assertNull(host.getSupportFragmentManager().findFragmentByTag("showDialog called."));
+            assertEquals(host.getString(R.string.scan_ready), ((TextView) host.findViewById(R.id.phase)).getText().toString());
+            assertFalse(host.findViewById(R.id.scan_charts).isShown());
             assertFalse(host.findViewById(R.id.ll_load_calibration).isShown());
             assertTrue(host.findViewById(R.id.screening_controls).isShown());
+            assertEquals("90%", ((TextView) host.findViewById(R.id.tv_battery_level_value)).getText().toString());
             assertTrue(host.findViewById(R.id.start_scan_button).isEnabled());
         });
         runner.waitForIdleSync();
@@ -226,7 +259,7 @@ public final class CaptureFlowTest {
     }
 
     private void screenshot(String state) throws IOException {
-        if (!"true".equals(InstrumentationRegistry.getArguments().getString("captureLayout"))) return;
+        if (!captureLayout()) return;
         // Let the window transition finish before taking the optional visual evidence.
         android.os.SystemClock.sleep(700);
         Bitmap screen = runner.getUiAutomation().takeScreenshot();

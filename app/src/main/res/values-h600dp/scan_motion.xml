@@ -1,0 +1,5 @@
+<resources>
+    <dimen name="scan_stage_min_height">190dp</dimen>
+    <dimen name="scan_mode_min_height">53dp</dimen>
+    <dimen name="scan_stage_gap">12dp</dimen>
+</resources>

@@ -51,6 +51,10 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.GridLayoutManager;
+
+import com.gttcgf.nanoscan.ui.ScanStage;
+import com.gttcgf.nanoscan.ui.TransferProgress;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.viewpager2.widget.ViewPager2;
 
@@ -147,8 +151,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     // region UI组件
     private ImageButton imageButton_back;
     private Button start_scan_button;
-    private CircularProgressBarView pb_load_calibration, pb_load_calibration_inside;
-    private TextView tv_load_calibration, tv_load_calibration_value, tv_battery_level_value, tv_update_time, tv_predict_result_title;
+    private ScanStage stage;
+    private TextView tv_load_calibration, tv_battery_level_value, tv_update_time, tv_predict_result_title;
     private ViewPager2 vp_chart_pages;
     private ChartPagerAdapter chartPagerAdapter;
     private TabLayout tabLayout;
@@ -156,11 +160,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     private RecyclerView rv_function_list;
     private FunctionListAdapter functionListAdapter;
     private List<FunctionItem> functionList = new ArrayList<>();
-    private Animation fadeIn, outsideFadeout, checkFlagFadeout;
-    private ImageView iv_battery, iv_device;
-    private CircularProgressBar pb_scanning;
-    private int progressOfProgressbarOutside = 0;
-    private int progressOfProgressbarInside = 0;
+    private Animation checkFlagFadeout;
+    private ImageView iv_battery;
     // 预测结果部分
     private ExpandableLayout el_result_detail, el_result;
     private LinearLayout ll_predict_result;  // 预测结果部分
@@ -178,7 +179,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     private BluetoothLeScanner mBluetoothLeScanner;
     // 当前选择的设备的MAC地址
     private String preferredDevice;
-    private Handler mHandler;
+    private final Handler mHandler = new Handler(Looper.getMainLooper());
     private AlertDialog alertDialog;
     // region 设备的校准系数和矩阵
     private byte[] refCoeff;
@@ -359,10 +360,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     private void initialComponent() {
         imageButton_back = binding.imageButtonBack;
         start_scan_button = binding.startScanButton;
-        pb_load_calibration = binding.pbLoadCalibration;
-        pb_load_calibration_inside = binding.pbLoadCalibrationInside;
+        stage = new ScanStage(binding, deviceItem.getDeviceName());
         tv_load_calibration = binding.tvLoadCalibration;
-        tv_load_calibration_value = binding.tvLoadCalibrationValue;
         rv_function_list = binding.rvFunctionList;
         tv_battery_level_value = binding.tvBatteryLevelValue;
         tv_update_time = binding.tvUpdateTime;
@@ -370,10 +369,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         el_result_detail = binding.elResultDetail;
         el_result = binding.elResult;
         iv_battery = binding.ivBattery;
-        iv_device = binding.ivDevice;
         vp_chart_pages = binding.vpChartPages;
         tabLayout = binding.tabLayout;
-        pb_scanning = binding.pbScanning;
         ll_predict_result = binding.llPredictResult;
         rv_predict_result_list = binding.rvPredictResultList;
         iv_result_indicator = binding.ivResultIndicator;
@@ -381,11 +378,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         pb_predict_result_saving = binding.pbPredictResultSaving;
         iv_predict_result_saved = binding.ivPredictResultSaved;
 
-        tv_battery_level_value.setText(getString(R.string.battery_level, String.valueOf(battery) + "%"));
-        tv_update_time.setText("-");
-        iv_device.setVisibility(View.INVISIBLE);
-        pb_load_calibration.setVisibility(View.INVISIBLE);
-        pb_load_calibration_inside.setVisibility(View.INVISIBLE);
 
         imageButton_back.setOnClickListener(this);
         start_scan_button.setOnClickListener(this);
@@ -399,14 +391,14 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         binding.saveCapture.setOnClickListener(v -> nameCapture());
         ib_predict_result_save.setVisibility(View.INVISIBLE);
 
-        fadeIn = AnimationUtils.loadAnimation(this, R.anim.fade_in);
-        outsideFadeout = AnimationUtils.loadAnimation(this, R.anim.fade_out);
         checkFlagFadeout = AnimationUtils.loadAnimation(this, R.anim.fade_out);
         start_scan_button.setEnabled(false);
 
         // 初始化功能列表
-        rv_function_list.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
-        functionListAdapter = new FunctionListAdapter(this, functionList);
+        rv_function_list.setLayoutManager(new GridLayoutManager(this, 2));
+        rv_function_list.setItemAnimator(null);
+        functionListAdapter = new FunctionListAdapter(functionList);
+        functionListAdapter.setClickable(false);
         rv_function_list.setAdapter(functionListAdapter);
         functionListAdapter.registerAdapterDataObserver(new RecyclerView.AdapterDataObserver() {
             @Override public void onChanged() {
@@ -415,10 +407,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             }
         });
 
-        tv_battery_level_value.setText(getText(R.string.not_available));
-        tv_battery_level_value.setAnimation(fadeIn);
-        tv_update_time.setText(getText(R.string.not_available));
-        tv_update_time.setAnimation(fadeIn);
         // 更新设备状态数据
         updateDeviceStatusUI();
 
@@ -430,8 +418,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
         chartPagerAdapter = new ChartPagerAdapter(this, charts);
         vp_chart_pages.setAdapter(chartPagerAdapter);
-        vp_chart_pages.setVisibility(View.INVISIBLE);
-        tabLayout.setVisibility(View.INVISIBLE);
         new TabLayoutMediator(tabLayout, vp_chart_pages, new TabLayoutMediator.TabConfigurationStrategy() {
             @Override
             public void onConfigureTab(@NonNull TabLayout.Tab tab, int position) {
@@ -481,20 +467,18 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             this.localReferenceIntensity = referenceIntensity;
         }
         // 初始化功能列表
-        FunctionItem functionItem_1 = new FunctionItem("采集模式", "采集并预测", R.drawable.baseline_auto_graph_24, true);
+        FunctionItem functionItem_1 = new FunctionItem("采集模式", "采集并预测", R.drawable.optic_fiber, true);
         functionItem_1.setSelected(true);
         functionList.add(functionItem_1);
-        functionList.add(new FunctionItem("采集模式", "仅采集光谱", R.drawable.baseline_stacked_line_chart_24, true));
-        functionList.add(new FunctionItem("设备功能", "更新参比", R.drawable.baseline_switch_access_shortcut_24, true));
+        functionList.add(new FunctionItem("采集模式", "仅采集光谱", R.drawable.optic_wave, true));
+        functionList.add(new FunctionItem("设备功能", "更新参比", R.drawable.optic_reference, true));
         // 使用出厂参比可以与其他选项共存
-        FunctionItem functionItem_2 = new FunctionItem("设备功能", "使用出厂参比", R.drawable.baseline_factory_24, false);
+        FunctionItem functionItem_2 = new FunctionItem("设备功能", "使用出厂参比", R.drawable.optic_factory, false);
         // 根据本地是否存储参比数据来确认选项是否选中
         functionItem_2.setSelected(referenceIntensity == null);
         useFactoryReference = referenceIntensity == null;
         scanViewModel.setUseFactoryReference(useFactoryReference);
         functionList.add(functionItem_2);
-        progressOfProgressbarOutside = 0;
-        progressOfProgressbarInside = 0;
         warmUp = getIntent().getBooleanExtra("warmUp", false);
         mainFlag = getIntent().getBooleanExtra("mainFlag", false);
         Log.d(TAG, "扫描页-获取到deviceItem：" + deviceItem + "\n" + "获取到warmUp：" + warmUp);
@@ -560,10 +544,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     iv_predict_result_saved.setVisibility(View.INVISIBLE);
                 }
             }
-
-            if (state.getConnectionStage() == ConnectionStage.READY && !state.isScanning() && !isDeviceScanning) {
-                start_scan_button.setEnabled(true);
-            }
         });
 
         scanViewModel.getEvents().observe(this, event -> {
@@ -575,25 +555,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         });
     }
 
-    // region 初始化动画，这段写得很烂，建议折叠
-    // 初始化动画监听器
+    // region 保存完成反馈
     private void initialAnimation() {
-        outsideFadeout.setAnimationListener(new Animation.AnimationListener() {
-            @Override
-            public void onAnimationStart(Animation animation) {
-
-            }
-
-            @Override
-            public void onAnimationEnd(Animation animation) {
-                pb_load_calibration.setVisibility(View.INVISIBLE);
-            }
-
-            @Override
-            public void onAnimationRepeat(Animation animation) {
-
-            }
-        });
         checkFlagFadeout.setAnimationListener(new Animation.AnimationListener() {
             @Override
             public void onAnimationStart(Animation animation) {
@@ -635,13 +598,17 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     private void updateScreeningControls() {
         if (!screening.deviceSample()) appendNext = false;
-        boolean ready = binding.llLoadCalibration.getVisibility() == View.GONE;
+        boolean ready = stage.interactive();
+        stage.ready(functionList.get(2).isSelected());
         binding.saveCapture.setVisibility(ready && functionList.get(1).isSelected() && pendingCapture != null
                 ? View.VISIBLE : View.GONE);
         binding.saveCapture.setEnabled(!captureSaved && !savingCapture);
         binding.saveCapture.setText(savingCapture ? R.string.capture_saving
                 : captureSaved ? R.string.capture_saved : R.string.save_capture);
-        binding.screeningControls.setVisibility(ready && functionList.get(0).isSelected() ? View.VISIBLE : View.GONE);
+        // Keep the selector's footprint while measuring to avoid moving the optical stage.
+        binding.screeningControls.setVisibility(stage.isConnected() && functionList.get(0).isSelected()
+                ? View.VISIBLE : View.GONE);
+        binding.screeningControls.setAlpha(ready ? 1f : .65f);
         binding.screeningRoute.setText(localPrediction ? R.string.screening_offline : R.string.screening_online);
         binding.screeningState.setText(screening.busy() ? "正在处理…"
                 : !localPrediction ? "将上传单条光谱"
@@ -652,7 +619,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     }
 
     private void selectPredictionRoute() {
-        if (screening.busy() || isDeviceScanning) return;
+        if (!stage.interactive() || screening.busy() || isDeviceScanning) return;
         new AlertDialog.Builder(this).setTitle("采集并预测")
                 .setSingleChoiceItems(new String[]{"本机快速筛查 · 支持追加测点", "服务器预测 · 上传单条光谱"},
                         localPrediction ? 0 : 1, (dialog, index) -> {
@@ -704,7 +671,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     private void nameCapture() {
         NirSpectralData record = pendingCapture;
-        if (record == null || captureSaved || savingCapture || isDeviceScanning) return;
+        if (!stage.interactive() || record == null || captureSaved || savingCapture || isDeviceScanning) return;
         EditText name = new EditText(this);
         name.setSingleLine();
         name.setText(record.getCaptureName());
@@ -775,7 +742,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             // 返回上一页
             finish();
         } else if (view.getId() == R.id.start_scan_button) {
-            if (screening.busy() || isDeviceScanning || savingCapture) return;
+            if (!stage.interactive() || screening.busy() || isDeviceScanning || savingCapture) return;
             // 开始扫描
             // todo:判断选中的采集模式、设备功能、参比使用
             upDateScanMethod();
@@ -799,7 +766,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                 PerformScan(1000);
                 // 防止重复点击
                 enableAllComponent(false);
-                pb_scanning.setVisibility(View.VISIBLE);
             } else if (currentScanMethod == ScanMethod.ScanAndPredict) {
                 if (offlineScan() && screening.deviceSample() && !appendNext) {
                     new AlertDialog.Builder(this).setTitle("本次测量属于哪块面料？")
@@ -821,7 +787,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                         confirmDialog.dismiss();
                         PerformScan(1000);
                         enableAllComponent(false);
-                        pb_scanning.setVisibility(View.VISIBLE);
                     }
                 });
                 confirmDialog.show(getSupportFragmentManager(), "用户尝试更新本地参比。");
@@ -843,7 +808,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     && spectralRepository.saveSpectrum(userPhoneNumber, nirSpectralData)) {
                 Log.d(TAG, "扫描页-onClick: 光谱保存成功！");
                 scanViewModel.setSaveState(SaveState.SAVED);
-                Handler handler = mHandler != null ? mHandler : new Handler(getMainLooper());
+                Handler handler = mHandler;
                 handler.postDelayed(() -> iv_predict_result_saved.startAnimation(checkFlagFadeout), 1000);
             } else {
                 // 通常不会发生..
@@ -876,7 +841,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         predictResultListAdapter.notifyItemRangeRemoved(0, size);
         // 防止重复点击
         enableAllComponent(false);
-        pb_scanning.setVisibility(View.VISIBLE);
         if (offlineScan()) return;
         // 提示到达光谱存储上限
         int storageSpectralNumber = spectralRepository.loadSpectralIndex(userPhoneNumber, deviceItem.getDeviceMac()).size();
@@ -894,6 +858,9 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     // 执行扫描
     private void PerformScan(long delayTime) {
+        boolean reference = currentScanMethod == ScanMethod.Maintain;
+        stage.prepare(reference);
+        updateScreeningControls();
         pendingCapture = null;
         captureSaved = false;
         binding.saveCapture.setVisibility(View.GONE);
@@ -910,6 +877,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             // 刷新会话UUID
             predictSessionUUID = RSAEncrypt.getUUID();
             // 发送广播 START_SCAN 将触发扫描
+            stage.capture(reference);
             scanSdkRepository.startScan();
         }, delayTime);
     }
@@ -920,7 +888,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         Log.d(TAG, "扫描页-scanPreferredLeDevice called，开始优先扫描用户选择的蓝牙设备！enable:" + enable);
         if (enable) {
             mHandler.postDelayed(() -> {
-                // 停止扫描
+                if (mBluetoothLeScanner == null || connected) return;
                 Log.e(TAG, "扫描页-mHandler.postDelayed，超时， mBluetoothLeScanner.stopScan被调用以停止扫描！（mPreferredLeScanCallback）");
                 mBluetoothLeScanner.stopScan(mPreferredLeScanCallback);
                 if (!connected) {
@@ -974,6 +942,17 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         }
     }
 
+    @SuppressLint("MissingPermission")
+    private void stopDiscovery() {
+        if (mBluetoothLeScanner == null || connected) return;
+        try {
+            mBluetoothLeScanner.stopScan(mPreferredLeScanCallback);
+            mBluetoothLeScanner.stopScan(mLeScanCallback);
+        } catch (SecurityException | IllegalStateException e) {
+            Log.i(TAG, "蓝牙已关闭或权限已撤回", e);
+        }
+    }
+
     private void notConnectedDialog() {
         Log.e(TAG, "扫描页-notConnectedDialog called，设备连接失败，弹窗提示用户!");
         scanViewModel.setConnectionStage(ConnectionStage.FAILED);
@@ -998,12 +977,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         vp_chart_pages.setEnabled(enable);
         functionListAdapter.setClickable(enable);
         if (enable) {
-            tabLayout.setVisibility(View.VISIBLE);
-            vp_chart_pages.setVisibility(View.VISIBLE);
-            pb_scanning.setVisibility(View.INVISIBLE);
-        } else {
-            tabLayout.setVisibility(View.INVISIBLE);
-            vp_chart_pages.setVisibility(View.INVISIBLE);
+            stage.finish(functionList.get(2).isSelected());
+            updateScreeningControls();
         }
     }
 
@@ -1015,9 +990,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                 activeConf = scanConfigList.get(i);
                 activeConfigByte = scanConfigByteList.get(i);
 
+                stage.packet(TransferProgress.Part.CONFIGURATION, 1, 1);
                 tv_load_calibration.setText(getString(R.string.active_scan_config_read_from_local));
-                tv_load_calibration.setAnimation(fadeIn);
-                tv_load_calibration.startAnimation(fadeIn);
 
                 Log.d(TAG, "扫描页-GetActiveConfigOnResume中activeConfigByte:" + Arrays.toString(activeConfigByte) + "\n" +
                         "activeConfigIndex:" + activeConfigIndex + "\nscanConfigIndexToByte:" + scanConfigIndexToByte);
@@ -1029,14 +1003,12 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     private void updateDeviceStatusUI() {
         String batteryText = battery >= 0
                 ? getString(R.string.battery_level, battery + "%")
-                : getString(R.string.not_available);
-        String updateTimeText = (referenceUpdateTime == null || referenceUpdateTime.isEmpty()) ? "-" : referenceUpdateTime;
+                : getString(R.string.scan_no_value);
+        String updateTimeText = (referenceUpdateTime == null || referenceUpdateTime.isEmpty()) ? getString(R.string.scan_no_value) : referenceUpdateTime;
         scanViewModel.updateDeviceStatusText(batteryText, updateTimeText);
-        tv_battery_level_value.setText(batteryText);
-        tv_update_time.setText(updateTimeText);
-        tv_battery_level_value.startAnimation(fadeIn);
-        tv_update_time.startAnimation(fadeIn);
-        iv_battery.setImageResource(DeviceUiUtils.getBatteryIconRes(battery));
+        iv_battery.setImageResource(DeviceUiUtils.getBatteryIconRes(Math.max(battery, 0)));
+        iv_battery.setImageTintList(getColorStateList(battery < 0 ? R.color.subtle_ink
+                : battery < 20 ? R.color.critical : R.color.positive));
 
     }
 
@@ -1241,6 +1213,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     protected void onDestroy() {
         captureWriter.shutdown();
         scanHandler.removeCallbacksAndMessages(null);
+        mHandler.removeCallbacksAndMessages(null);
+        stopDiscovery();
         super.onDestroy();
         Log.e(TAG, "扫描页-onDestroy called");
         // 改变光源状态，避免软件退出后光源常亮
@@ -1320,11 +1294,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     ISCNIRScanSDK.SetCurrentTime();
                     //UI
                     showLoadAnimation(true);
-                    // 本地获取到校准系数、矩阵，进度设置为100.
-                    progressOfProgressbarOutside = 100;
-                    pb_load_calibration.setProgress(progressOfProgressbarOutside, 1000);
-                    mHandler.postDelayed(() -> runOnUiThread(() -> pb_load_calibration.startAnimation(outsideFadeout)), 1000);
-
+                    stage.packet(TransferProgress.Part.MATRIX, 1, 1);
                     tv_load_calibration.setText(getString(R.string.calibration_coefficient_and_matrix_read_from_local));
 
                 } else {
@@ -1343,84 +1313,49 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
     // 此广播接收器可以查看校准系数的接收进度，ACTION_REQ_CAL_COEFF(ISCNIRScanSDK.SetCurrentTime()must be called)
     public class RefCoeffDataProgressReceiver extends BroadcastReceiver {
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            // 获取总大小
-            int intExtra = intent.getIntExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE, 0);
-            Log.d(TAG, "扫描页-RefCoeffDataProgressReceiver-onReceive-intExtra，接受到EXTRA_REF_CAL_COEFF_SIZE为：" + intExtra);
-            //  Boolean size代表是否是第一个数据包、且ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE是否是代表总大小
-            boolean size = intent.getBooleanExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE_PACKET, false);
-
-            if (size) {
-                // 是第一个数据包,此处初始化进度条
-                // 此处初始化进度条，获得进度条总长度
-                refCoeffDataProgressTotalSize = intent.getIntExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE, 0);
+        @Override public void onReceive(Context context, Intent intent) {
+            int size = intent.getIntExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE, 0);
+            if (intent.getBooleanExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE_PACKET, false)) {
+                refCoeffDataProgressTotalSize = size;
                 refCoeffDataProgressCurrentProgress = 0;
-                Log.d(TAG, "扫描页-RefCoeffDataProgressReceiver中EXTRA_REF_CAL_COEFF_SIZE_PACKET为true，当前为第一个数据包。");
-                Log.d(TAG, "扫描页-RefCoeffDataProgressReceiver中接收到数据包总大小为：" + refCoeffDataProgressTotalSize);
-
-            } else {
-                // 不是第一个数据包，ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE代表当前数据包大小，更新进度条
-                // 此处更新进度
-                int currentSize = intent.getIntExtra(ISCNIRScanSDK.EXTRA_REF_CAL_COEFF_SIZE, 0);
-                refCoeffDataProgressCurrentProgress += currentSize;
-                // 更新进度条进度
-                progressOfProgressbarOutside = (refCoeffDataProgressCurrentProgress / refCoeffDataProgressTotalSize) * 50;
-                tv_load_calibration_value.setText(getString(R.string.connecting_progress, progressOfProgressbarOutside));
-
-                String receivingProgress = getString(R.string.calibration_coefficient_receiving, String.valueOf(refCoeffDataProgressCurrentProgress), String.valueOf(refCoeffDataProgressTotalSize));
-                tv_load_calibration.setText(receivingProgress);
-                Log.d(TAG, "扫描页-RefCoeffDataProgressReceiver中EXTRA_REF_CAL_COEFF_SIZE_PACKET为false，当前数据包大小为：" + currentSize);
+            } else if (size > 0) {
+                refCoeffDataProgressCurrentProgress += size;
             }
-            if (refCoeffDataProgressCurrentProgress == refCoeffDataProgressTotalSize) {
-                tv_load_calibration.setAnimation(fadeIn);
-                tv_load_calibration.startAnimation(fadeIn);
-                tv_load_calibration.setText(getString(R.string.calibration_coefficient_received));
+            stage.packet(TransferProgress.Part.COEFFICIENT, refCoeffDataProgressCurrentProgress,
+                    refCoeffDataProgressTotalSize);
+            if (refCoeffDataProgressTotalSize <= 0) {
+                tv_load_calibration.setText(R.string.connected_to_the_device);
+            } else if (refCoeffDataProgressCurrentProgress == refCoeffDataProgressTotalSize) {
+                tv_load_calibration.setText(R.string.calibration_coefficient_received);
+            } else {
+                tv_load_calibration.setText(getString(R.string.calibration_coefficient_receiving,
+                        refCoeffDataProgressCurrentProgress, refCoeffDataProgressTotalSize));
             }
         }
     }
 
-    // 此广播接收器可以查看校准矩阵的接收进度，ACTION_REQ_CAL_MATRIX(ISCNIRScanSDK.SetCurrentTime()must be called)
+    // The matrix has its own header, total and byte counter.
     public class CalMatrixDataProgressReceiver extends BroadcastReceiver {
-
-        @Override
-        public void onReceive(Context context, Intent intent) {
-            int intExtra = intent.getIntExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE, 0);
-            Log.d(TAG, "扫描页-CalMatrixDataProgressReceiver-onReceive called，获取校准矩阵的接收进度。矩阵大小：" + intExtra);
-            // 标记是否是第一个数据包，便于初始化进度条。
-            boolean size = intent.getBooleanExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE_PACKET, false);
-            if (size) {
-                // 此处初始化进度条，获得进度条总长度
-                calMatrixDataProgressTotalSize = intent.getIntExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE, 0);
+        @Override public void onReceive(Context context, Intent intent) {
+            int size = intent.getIntExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE, 0);
+            boolean header = intent.getBooleanExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE_PACKET, false);
+            if (header) {
+                calMatrixDataProgressTotalSize = size;
                 calMatrixDataProgressCurrentProgress = 0;
-                Log.d(TAG, "扫描页-CalMatrixDataProgressReceiver中EXTRA_REF_CAL_MATRIX_SIZE_PACKET为true，当前为第一个数据包。");
-                Log.d(TAG, "扫描页-CalMatrixDataProgressReceiver中接收到数据包总大小为：" + calMatrixDataProgressTotalSize);
-            } else {
-                // 此处更新进度
-                int currentSize = intent.getIntExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE, 0);
-                calMatrixDataProgressCurrentProgress += currentSize;
-                String receivingProgress = getString(R.string.calibration_matrix_receiving, String.valueOf(calMatrixDataProgressCurrentProgress), String.valueOf(calMatrixDataProgressTotalSize));
-                tv_load_calibration.setText(receivingProgress);
-
-                // 更新进度
-                progressOfProgressbarOutside = 50 + (refCoeffDataProgressCurrentProgress / refCoeffDataProgressTotalSize) * 50;
-                tv_load_calibration_value.setText(getString(R.string.connecting_progress, progressOfProgressbarOutside));
-
-                Log.d(TAG, "扫描页-CalMatrixDataProgressReceiver中EXTRA_REF_CAL_MATRIX_SIZE为false，当前数据包大小为：" + currentSize);
+            } else if (size > 0) {
+                calMatrixDataProgressCurrentProgress += size;
             }
-
-            if (calMatrixDataProgressCurrentProgress == calMatrixDataProgressTotalSize) {
-                pb_load_calibration.setProgress(progressOfProgressbarOutside, 1000);
-
-                mHandler.postDelayed(() -> runOnUiThread(() -> pb_load_calibration.startAnimation(outsideFadeout)), 1000);
-
-                tv_load_calibration.setText(getString(R.string.calibration_matrix_received));
-                tv_load_calibration.setAnimation(fadeIn);
-                tv_load_calibration.startAnimation(fadeIn);
-                // 当接收完毕后，调用 ISCNIRScanSDK.GetActiveConfig();，SDK将发送broadcast GET_ACTIVE_CONF，获取活动配置的索引。
+            stage.packet(TransferProgress.Part.MATRIX, calMatrixDataProgressCurrentProgress,
+                    calMatrixDataProgressTotalSize);
+            if (calMatrixDataProgressTotalSize <= 0) {
+                tv_load_calibration.setText(R.string.connected_to_the_device);
+            } else if (!header && size > 0 && calMatrixDataProgressCurrentProgress == calMatrixDataProgressTotalSize) {
+                tv_load_calibration.setText(R.string.calibration_matrix_received);
                 ISCNIRScanSDK.GetActiveConfig();
+            } else {
+                tv_load_calibration.setText(getString(R.string.calibration_matrix_receiving,
+                        calMatrixDataProgressCurrentProgress, calMatrixDataProgressTotalSize));
             }
-
         }
     }
 
@@ -1492,8 +1427,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             tv_load_calibration.setText(getString(R.string.active_scan_config_receiving, String.valueOf(receivedConfSize), String.valueOf(storedConfSize)));
 
             // 更新进度
-            progressOfProgressbarInside = (receivedConfSize / storedConfSize) * 100;
-            tv_load_calibration_value.setText(getString(R.string.connecting_progress, progressOfProgressbarInside));
+            stage.packet(TransferProgress.Part.CONFIGURATION, receivedConfSize, storedConfSize);
 
             Log.d(TAG, "扫描页-ScanConfReceiver获取到扫描配置：receivedConfSize:" + receivedConfSize + "\n" +
                     "scanConfigByteList.size:" + scanConfigByteList.size() + "\nscanConfigList.size:" + scanConfigList.size() + "\n" +
@@ -1502,9 +1436,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             if (receivedConfSize == storedConfSize) {
                 // 从ScanConfigList和ScanConfig_Byte_List中根据活动配置ActiveConfigIndex取出配置信息
                 tv_load_calibration.setText(getString(R.string.active_scan_config_received));
-                tv_load_calibration.setAnimation(fadeIn);
-                tv_load_calibration.startAnimation(fadeIn);
-                pb_load_calibration_inside.setProgress(progressOfProgressbarInside, 1000);
 
                 for (int i = 0; i < scanConfigList.size(); i++) {
                     Log.d(TAG, "扫描页-ScanConfReceiver扫描配置获取完成。i:" + i);
@@ -1649,12 +1580,10 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             // 判断设备是否已经激活
             byte[] state = intent.getByteArrayExtra(ISCNIRScanSDK.RETURN_READ_ACTIVATE_STATE);
             if (Objects.requireNonNull(state)[0] == 1) {
-                new Handler().postDelayed(() -> {
+                mHandler.postDelayed(() -> {
                     setDeviceButtonStatus();
                     // todo:显示设备已激活
                     tv_load_calibration.setText(getText(R.string.device_activated));
-                    tv_load_calibration.setAnimation(fadeIn);
-                    tv_load_calibration.startAnimation(fadeIn);
                 }, 300);
                 storeStringPref(mContext, ISCNIRScanSDK.SharedPreferencesKeys.Activacatestatus, "Activated.");
                 Log.d(TAG, "扫描页-ReturnReadActivateStatusReceiver，设备激活状态已存储：Activated.");
@@ -1701,13 +1630,8 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             if (completeDeviceConnection) {
                 // UI
                 showLoadAnimation(false);
-
-                vp_chart_pages.setVisibility(View.VISIBLE);
                 enableAllComponent(true);
                 completeDeviceConnection = false;
-                // 弹窗提醒连接成功
-                showDialog(GeneralMessageDialogFragment.MESSAGE_TYPE_CHECK, getString(R.string.connection_successful_dialog_title),
-                        getString(R.string.connection_successful_dialog_content), false, "Device connection successful!");
             }
             // Local inference needs the current scan and its device status, never
             // the optional ADC/time-stamp footer used by the legacy CSV server.
@@ -1787,6 +1711,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
 
         if (isDeviceScanning) {
             Log.d(TAG, "扫描页-scanComplete called.isDeviceScanning:true");
+            stage.plotAvailable();
             if (offlineScan()) {
                 runLocalScreening();
             } else if (currentScanMethod == ScanMethod.ScanAndPredict) {
@@ -1801,6 +1726,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     sb.append("\n");
                 }
                 String requestSessionUuid = predictSessionUUID;
+                stage.predicting();
                 scanViewModel.setPredictionState(PredictionState.RUNNING, predictResults);
                 predictionRepository.requestPrediction(deviceItem, requestSessionUuid, sb.toString(),
                         new RepositoryCallback<List<PredictResult>>() {
@@ -2457,6 +2383,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     return;
                 }
                 awaitingLocalStatus = needsLocalStatus() && isDeviceScanning;
+                stage.received();
                 // Start only after SCAN_DATA. A long acquisition must not consume the status timeout.
                 if (awaitingLocalStatus) {
                     scanHandler.removeCallbacks(statusTimeout);
@@ -2628,20 +2555,9 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
     }
 
     private void showLoadAnimation(boolean enable) {
-        // Change the whole area at once. Individual fade-outs used to leave
-        // progress text drawn over the controls after the handshake finished.
-        binding.llLoadCalibration.setVisibility(enable ? View.VISIBLE : View.GONE);
+        if (enable) stage.syncing(warmUp);
+        else stage.connected();
         updateScreeningControls();
-        if (enable) {
-            binding.connectingSpinner.setVisibility(View.GONE);
-            tv_load_calibration_value.setVisibility(View.VISIBLE);
-            iv_device.setVisibility(View.VISIBLE);
-            pb_load_calibration.setVisibility(View.VISIBLE);
-            pb_load_calibration_inside.setVisibility(View.VISIBLE);
-            binding.llLoadCalibration.startAnimation(fadeIn);
-        } else {
-            binding.llLoadCalibration.clearAnimation();
-        }
     }
 
     ServiceConnection serviceConnection = new ServiceConnection() {
@@ -2669,7 +2585,6 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                 Toast.makeText(ScanViewActivity.this, "请确保蓝牙已经打开！", Toast.LENGTH_SHORT).show();
                 return;
             }
-            mHandler = new Handler(getMainLooper());
             // 如果存储的设备MAC不为空
             String deviceMac = getStringPref(ScanViewActivity.this, ISCNIRScanSDK.SharedPreferencesKeys.preferredDevice, null);
             if (deviceMac != null) {
@@ -2698,6 +2613,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         @Override
         public void onScanResult(int callbackType, ScanResult result) {
             super.onScanResult(callbackType, result);
+            if (connected || isFinishing() || isDestroyed()) return;
             Log.d(TAG, "扫描页-mPreferredLeScanCallback的onScanResult被调用! result:" + result.toString());
             BluetoothDevice device = result.getDevice();
             String name = device.getName();
@@ -2715,7 +2631,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     }
                     connected = true;
                     scanPreferredLeDevice(false);
-                    tv_load_calibration.setText(getString(R.string.connected_to_the_device));
+                    tv_load_calibration.setText(R.string.scan_handshake);
                 }
             } else {
                 Log.e(TAG, "扫描页面-mPreferredLeScanCallback的onScanResult中，" +
@@ -2730,6 +2646,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         @Override
         public void onScanResult(int callbackType, ScanResult result) {
             super.onScanResult(callbackType, result);
+            if (connected || isFinishing() || isDestroyed()) return;
             Log.d(TAG, "扫描页-mLeScanCallback的onScanResult被调用! result:" + result.toString());
             BluetoothDevice device = result.getDevice();
             String preferredNano = getStringPref(ScanViewActivity.this, ISCNIRScanSDK.SharedPreferencesKeys.preferredDevice, null);
@@ -2743,6 +2660,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
                     }
                     connected = true;
                     scanLeDevice(false);
+                    tv_load_calibration.setText(R.string.scan_handshake);
                 }
             }
         }

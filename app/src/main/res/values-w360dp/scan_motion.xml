@@ -1,0 +1,5 @@
+<resources>
+    <dimen name="scan_mode_padding">9dp</dimen>
+    <dimen name="scan_mode_font">14sp</dimen>
+    <dimen name="scan_mode_icon">20dp</dimen>
+</resources>
