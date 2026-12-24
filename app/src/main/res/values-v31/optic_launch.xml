@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.NanoScan.Starting" parent="Theme.NanoScan">
+        <item name="android:windowSplashScreenBackground">@color/paper</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/optic_launch</item>
+    </style>
+</resources>

@@ -3,7 +3,6 @@
     android:id="@+id/intro_brand"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/paper"
     android:gravity="center"
     android:orientation="vertical"
     android:paddingHorizontal="16dp">

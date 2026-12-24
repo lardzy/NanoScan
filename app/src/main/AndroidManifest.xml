@@ -35,6 +35,7 @@
             android:theme="@style/Theme.NanoScan" />
         <activity
             android:name=".SplashScreenActivity"
+            android:theme="@style/Theme.NanoScan.Starting"
             android:configChanges="orientation|screenSize|keyboardHidden|locale|uiMode"
             android:exported="true"
             android:launchMode="singleTop">

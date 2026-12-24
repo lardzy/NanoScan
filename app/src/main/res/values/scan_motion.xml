@@ -31,8 +31,6 @@
     <string name="scan_reference_group">参比设置</string>
     <string name="scan_busy">正在采集</string>
     <string name="scan_not_ready">等待仪器就绪</string>
-    <string name="scan_device_status">检查仪器状态</string>
-    <string name="scan_complete">采集完成</string>
     <string name="scan_enable_bt">打开手机蓝牙后再搜索附近的仪器。</string>
     <string name="scan_nearby">查找附近的仪器</string>
     <string name="scan_turn_on">请打开仪器电源并靠近手机</string>

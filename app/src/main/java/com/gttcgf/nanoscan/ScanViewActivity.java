@@ -483,13 +483,17 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             this.localReferenceIntensity = referenceIntensity;
         }
         // 初始化功能列表
-        FunctionItem functionItem_1 = new FunctionItem("采集模式", "采集并预测", R.drawable.optic_fiber, true);
+        FunctionItem functionItem_1 = new FunctionItem(getString(R.string.tv_scan_function_mode),
+                getString(R.string.tv_scan_function_1), R.drawable.optic_fiber, true);
         functionItem_1.setSelected(true);
         functionList.add(functionItem_1);
-        functionList.add(new FunctionItem("采集模式", "仅采集光谱", R.drawable.optic_wave, true));
-        functionList.add(new FunctionItem("设备功能", "更新参比", R.drawable.optic_reference, true));
+        functionList.add(new FunctionItem(getString(R.string.tv_scan_function_mode),
+                getString(R.string.scan_only_mode), R.drawable.optic_wave, true));
+        functionList.add(new FunctionItem(getString(R.string.scan_reference_group),
+                getString(R.string.scan_ref_mode), R.drawable.optic_reference, true));
         // 使用出厂参比可以与其他选项共存
-        FunctionItem functionItem_2 = new FunctionItem("设备功能", "使用出厂参比", R.drawable.optic_factory, false);
+        FunctionItem functionItem_2 = new FunctionItem(getString(R.string.scan_reference_group),
+                getString(R.string.scan_factory), R.drawable.optic_factory, false);
         // 根据本地是否存储参比数据来确认选项是否选中
         functionItem_2.setSelected(referenceIntensity == null);
         useFactoryReference = referenceIntensity == null;
@@ -619,6 +623,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
         binding.saveCapture.setVisibility(ready && functionList.get(1).isSelected() && pendingCapture != null
                 ? View.VISIBLE : View.GONE);
         binding.saveCapture.setEnabled(!captureSaved && !savingCapture);
+        binding.saveCapture.setIconResource(captureSaved ? R.drawable.optic_check : R.drawable.optic_save);
         binding.saveCapture.setText(savingCapture ? R.string.capture_saving
                 : captureSaved ? R.string.capture_saved : R.string.save_capture);
         // Keep the selector's footprint while measuring to avoid moving the optical stage.

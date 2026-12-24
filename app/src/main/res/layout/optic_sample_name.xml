@@ -3,7 +3,6 @@
     <LinearLayout style="@style/OpticDialogContent">
         <TextView
             style="@style/OpticFieldTitle"
-            android:labelFor="@+id/sample_name"
             android:text="@string/dialog_sample_name" />
         <EditText
             android:id="@+id/sample_name"

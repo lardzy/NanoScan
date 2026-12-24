@@ -39,7 +39,6 @@
                 <include layout="@layout/optic_account_phone" />
                 <TextView
                     style="@style/OpticAccountLabel"
-                    android:labelFor="@+id/sms_verification_code"
                     android:text="@string/sms_verification_code_title" />
                 <LinearLayout style="@style/OpticAccountRow">
                     <EditText
@@ -65,7 +64,6 @@
                 <include layout="@layout/optic_account_password" />
                 <TextView
                     style="@style/OpticAccountLabel"
-                    android:labelFor="@+id/check_code"
                     android:text="@string/check_code_title" />
                 <LinearLayout style="@style/OpticAccountRow">
                     <EditText

@@ -6,7 +6,6 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:orientation="vertical"
-    android:background="@color/paper"
     tools:context=".ScanViewActivity">
 
     <androidx.core.widget.NestedScrollView
@@ -439,13 +438,16 @@
                         android:visibility="gone" />
                 </LinearLayout>
 
-                <TextView
+                <com.google.android.material.button.MaterialButton
                     android:id="@+id/save_capture"
                     android:accessibilityLiveRegion="polite"
-                    style="@style/ScreeningToolbarButton"
+                    style="@style/OpticLink"
                     android:layout_width="match_parent"
                     android:gravity="center"
                     android:text="@string/save_capture"
+                    app:iconGravity="textStart"
+                    app:iconSize="20dp"
+                    app:iconTint="@color/optical_blue"
                     android:visibility="gone" />
 
                 <androidx.recyclerview.widget.RecyclerView
