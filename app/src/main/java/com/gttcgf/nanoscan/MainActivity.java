@@ -9,6 +9,7 @@ import android.text.TextWatcher;
 import android.util.Log;
 import android.view.View;
 import android.view.Window;
+import android.view.inputmethod.EditorInfo;
 import android.widget.Toast;
 import android.widget.LinearLayout;
 
@@ -18,6 +19,7 @@ import androidx.appcompat.app.AppCompatDelegate;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.lifecycle.ViewModelProvider;
 import androidx.recyclerview.widget.LinearLayoutManager;
 
@@ -81,6 +83,22 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         binding.homeGuide.setOnClickListener(v -> startActivity(IntroGuideActivity.replay(this)));
         binding.homeHistory.setOnClickListener(v -> ScreeningDialog.showHistoryOn(this));
         binding.clearSearch.setOnClickListener(v -> binding.etSearch.setText(""));
+        // Once the keyboard has resized the viewport, show the first match as well as the query.
+        binding.homeScroll.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (b - t >= ob - ot || !binding.etSearch.hasFocus()) return;
+            int target = binding.homeSecondary.getTop();
+            if (v.getHeight() < 230 * getResources().getDisplayMetrics().density) {
+                target += binding.homeSearch.getTop();
+            }
+            binding.homeScroll.scrollTo(0, target);
+        });
+        binding.etSearch.setOnEditorActionListener((view, action, key) -> {
+            if (action != EditorInfo.IME_ACTION_SEARCH) return false;
+            WindowInsetsControllerCompat bars = ViewCompat.getWindowInsetsController(view);
+            if (bars != null) bars.hide(WindowInsetsCompat.Type.ime());
+            binding.main.requestFocus();
+            return true;
+        });
         binding.emptyAction.setOnClickListener(v -> {
             if (viewModel.hasDevices()) binding.etSearch.setText("");
             else startActivity(DeviceListActivity.addNearby(this));
