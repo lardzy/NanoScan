@@ -1,6 +1,6 @@
 # NanoScan · 纺织品近红外光谱分析
 
-**Android 0.11.0 · NIR-R210 · 本机快速筛查**　[首次使用](#安装与首次使用) · [操作方法](#测一块布) · [检索光谱](#检索光谱) · [结果解读](#读懂整布和测点报告) · [验证与复现](docs/r210-validation.md)
+**Android 0.11.1 · NIR-R210 · 本机快速筛查**　[首次使用](#安装与首次使用) · [操作方法](#测一块布) · [检索光谱](#检索光谱) · [结果解读](#读懂整布和测点报告) · [验证与复现](docs/r210-validation.md)
 
 连接手持仪直接采集，或打开设备导出的单条或多条 CSV。手机使用内置的 **NIRQ-R210-1.0 快速模型**识别纤维大类、估计质量百分含量，并给出每种纤维的存在置信度和复核提示。已经知道完整组分时，也可以只做条件定量。
 
@@ -12,8 +12,8 @@
 
 ## 安装与首次使用
 
-- 适用 Android 9 及以上。应用名称为「纺织品近红外光谱分析」，包名为 `com.gttcgf.nanoscan`，版本号 0.11.0，版本代码 7。
-- 本次内测使用 `dist/NanoScan-0.11.0-field.apk`。同目录的 `SHA256SUMS` 用于核对文件。Git 中的 `app/release/app-release.apk` 是旧包。新构建的 APK、真机记录和本地签名信息均不随源码提交。
+- 适用 Android 9 及以上。应用名称为「纺织品近红外光谱分析」，包名为 `com.gttcgf.nanoscan`，版本号 0.11.1，版本代码 8。
+- 本次内测使用 `dist/NanoScan-0.11.1-field.apk`。同目录的 `SHA256SUMS` 用于核对文件。Git 中的 `app/release/app-release.apk` 是旧包。新构建的 APK、真机记录和本地签名信息均不随源码提交。
 - 相同签名可以直接更新。若系统提示签名冲突，请先备份需要的本机记录，再决定是否卸载旧版。卸载会删除应用私有数据。
 - 本分支的现场版和调试版保留登录页的「开发者模式：跳过登录」。Release 关闭该入口，沿用正常登录流程。开发者会话和真实账号的本机记录分开保存。
 - 本机模型、示例、光谱解析和结果显示都能离线工作。原有账号、设备服务和主动选择的「服务器预测」仍可能需要网络。选择「本机快筛」时光谱直接在手机内处理。
@@ -22,7 +22,7 @@
 
 | 核对仪器 | 选择测点 | 解读结果 |
 |:---:|:---:|:---:|
-| <img src="docs/images/guide-start.png" width="235" alt="分光棱镜和连接仪器说明"> | <img src="docs/images/guide-cloth.png" width="235" alt="织物上标出了两个建议采集位置"> | <img src="docs/images/guide-report.png" width="235" alt="整布与各测点的查看方法"> |
+| <img src="docs/images/guide-start.png" width="235" alt="彩色光束和连接仪器说明"> | <img src="docs/images/guide-cloth.png" width="235" alt="线条构成的织纹上标出两个测点"> | <img src="docs/images/guide-report.png" width="235" alt="整布与各测点的查看方法"> |
 
 **第一次体验**　进入首页「本机快速筛查」，在 Column 下点「单条」，再点「补齐双测点」。预期整布结果为聚酯纤维 49.3%、棉 46.2%、氨纶 4.5%。切换到「测点 1」或「测点 2」可查看各自的含量与原始曲线。点「新建样品」后可再试 Hadamard。上述数字是内置示例的模型输出。
 
@@ -44,11 +44,11 @@
 
 **只想保存曲线时**，选「仅采集光谱」，测量完成且仪器状态正常后，点「保存本条光谱」。输入样品名称或编号，再点「保存」。回到设备页可以检索，点开记录可切换吸光度、反射率、光强度和参比。这种记录会标明「未做预测」，不上传光谱。请在下一次扫描前先保存需要留存的曲线。
 
-**看懂扫描状态**　连接时显示棱镜分光。有了仪器回传的接收量和总量后，才会显示同步百分比。请等「仪器已就绪」和「开始扫描」亮起后再测量。采集时保持布样稳定。收到光谱后，应用核对仪器状态，再显示曲线或预测。图中的色彩和光带仅作操作提示，实测曲线有明确的物理量与波长坐标。
+**看懂扫描状态**　连接时，细线在交汇处展开为不同颜色的光束。有了仪器回传的接收量和总量后，才会显示同步百分比。请等「仪器已就绪」和「开始扫描」亮起后再测量。采集时保持布样稳定。收到光谱后，应用核对仪器状态，再显示曲线或预测。图中的色彩和光带仅作操作提示，实测曲线有明确的物理量与波长坐标。
 
 | 连接 | 同步 | 就绪 | 采集 |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/images/scan-connecting.png" width="202" alt="连接提示与棱镜分光"> | <img src="docs/images/scan-sync.png" width="202" alt="仪器同步阶段的分段计数和百分比"> | <img src="docs/images/scan-ready.png" width="202" alt="就绪后的快筛控件"> | <img src="docs/images/scan-capture.png" width="202" alt="采集时的光带与保持稳定提示"> |
+| <img src="docs/images/scan-connecting.png" width="202" alt="连接提示与分光线条"> | <img src="docs/images/scan-sync.png" width="202" alt="仪器同步阶段的分段计数和百分比"> | <img src="docs/images/scan-ready.png" width="202" alt="就绪后的快筛控件"> | <img src="docs/images/scan-capture.png" width="202" alt="采集时的光带与保持稳定提示"> |
 
 横屏可用宽度达到 600 dp 时，左栏显示光路、进度或测量图表，右栏放置设备信息和采集选项。左右可独立滚动，扫描键固定在右下方。下图为 600 × 320 dp、系统字体 130% 的同步画面。
 
@@ -136,9 +136,13 @@
 
 现场版输出在 `app/build/outputs/apk/field/app-field.apk`。同一台开发机上的现场版和调试版可按版本代码升级，均使用原包名。内测签名和跳过登录入口仅用于本机测试。
 
-**界面与动效**　进入首页时，[ClothLightView](app/src/main/java/com/gttcgf/nanoscan/ui/ClothLightView.java) 让彩色光带沿织物纹理扫过一次。[OpticalView](app/src/main/java/com/gttcgf/nanoscan/ui/OpticalView.java) 在设备上绘制分光、测点和采集光带，[ScanStage](app/src/main/java/com/gttcgf/nanoscan/ui/ScanStage.java) 按仪器事件切换显示。玻璃棱镜已用 [Blender 脚本](tools/optics/render_prism.py) 离线渲染。播放动效无需 Blender、视频解码或联网。系统关闭动画后仍显示静态图、状态文字和实际进度。
+**界面与动效**　首页、使用指南、搜索仪器、连接、采集和本机分析都在页面原有底色上绘制。颜色仅用于提示当前操作。实测曲线会在采集完成后单独显示。
 
-**16 KB 兼容性**　现场版关闭系统可调试标志，所有构建都显式启用 [Android 官方页大小兼容模式](https://developer.android.com/guide/practices/page-sizes)。原厂 `libdlpspec.so` 的 ARM64 ELF 加载段仍为 4 KB 对齐。此次 16 KB 模拟器启动现场版时仍弹出系统兼容提示，确认后可运行。0.10.2 在 4 KB 真机验证过连接与采集。本次 0.11.0 的验证范围见[测试记录](docs/r210-validation.md)。脱离兼容模式运行仍需厂商重新链接同接口的原生库。
+- [ClothLightView](app/src/main/java/com/gttcgf/nanoscan/ui/ClothLightView.java) 按标题、说明和入口按钮的实际尺寸留白。[SpectralWeave](app/src/main/java/com/gttcgf/nanoscan/ui/SpectralWeave.java) 用两组曲线绘出织纹，首页扫光只播放一次，第二页指南的两个标记落在同一组曲线上。
+- [Dispersion](app/src/main/java/com/gttcgf/nanoscan/ui/Dispersion.java) 从入射波形展开分光线。[OpticalView](app/src/main/java/com/gttcgf/nanoscan/ui/OpticalView.java) 绘制采集时的曲线与扫描光标，[ScanStage](app/src/main/java/com/gttcgf/nanoscan/ui/ScanStage.java) 根据仪器事件切换状态。进度数字来自设备传输量。
+- 关闭系统动画后仍保留静态画面、状态文字和实际进度。切换到其他应用或离开当前引导页时停止刷新。所有动效均由 Android 原生 Canvas 绘制，无需联网或视频解码。
+
+**16 KB 兼容性**　现场版关闭系统可调试标志，所有构建都显式启用 [Android 官方页大小兼容模式](https://developer.android.com/guide/practices/page-sizes)。原厂 `libdlpspec.so` 的 ARM64 ELF 加载段仍为 4 KB 对齐。0.11.0 在 16 KB 模拟器上启动时出现系统兼容提示，确认后可运行。0.10.2 在 4 KB 真机验证过连接与采集。0.11.1 沿用该库，验证范围见[测试记录](docs/r210-validation.md)。脱离兼容模式运行仍需厂商重新链接同接口的原生库。
 
 Windows 可使用 `gradlew.bat`。连接手机时，用 `adb devices -l` 核对目标，再以 `adb -s <序列号> install -r app/build/outputs/apk/field/app-field.apk` 更新现场版。调试包位于 `app/build/outputs/apk/debug/app-debug.apk`。Release 输出为 `app/build/outputs/apk/release/app-release-unsigned.apk`，需使用正式发布密钥签名后才能安装。
 

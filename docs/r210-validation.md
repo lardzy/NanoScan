@@ -1,6 +1,6 @@
 # NIR-R210 本机快筛 · 验证记录
 
-[返回使用说明](../README.md)　·　Android 0.11.0　·　模型 NIRQ-R210-1.0　·　2026-12-25
+[返回使用说明](../README.md)　·　Android 0.11.1　·　模型 NIRQ-R210-1.0　·　2026-12-25
 
 ## 一条和两条光谱的差别
 
@@ -75,6 +75,26 @@ flowchart TD
 
 ## 构建与设备测试
 
+### 0.11.1 透明分光与织纹
+
+工程提交 `2fc19f1`。安装包 `dist/NanoScan-0.11.1-field.apk` 使用原包名 `com.gttcgf.nanoscan`，版本代码 8。包的 SHA-256 为 `f1fd98e03579a8c40090efe6a15c099483d30efe4cf3bdf93f85908bf94eef87`。开发者入口仅在 Field 和 Debug 开放，Field 关闭系统可调试标志。
+
+| 项目 | 本轮结果 |
+|---|---|
+| 构建和校验 | Debug、Field、Release 每种构建各通过 17 项 JVM 测试，Lint 各有 0 个错误、93 个警告。现场包的签名与 ZIP 对齐检查通过。比 0.11.0 少 391,634 字节 |
+| 绘制 | [透明度测试](../app/src/androidTest/java/com/gttcgf/nanoscan/ui/OpticalArtworkTest.java) 检查首页、指南、搜索、采集和分析容器。对七种画面分别在两种宽高比下检查透明角点、留白面积和有颜色的线条。在六个时间点抽查首页文字和按钮区域，覆盖扫光过程 |
+| 动效回归 | 两台 Android 16 ARM64 模拟器均为 4 KB 页。动画开启和关闭时，调试包各通过 22 项仪器化测试。覆盖可见页动画、隐藏页停帧、仪器就绪、模拟连接与采集、两测点快筛、存档检索和 JNI 配置读写 |
+| 引导与显示 | 首次打开和首页回看共用三页指南。重建后返回键保持可点击。按 320 × 560 dp 竖屏和 600 × 320 dp 横屏分别检查 130% 字号，竖屏引导另测 180% 字号。逐页检查插图、标题和正文的可见高度 |
+| 模型与原生库 | 逐项比对 0.11.0 和 0.11.1 两个现场包中的 7 个 `assets/r210` 文件和 7 个原生库，所有 SHA-256 相同。原厂 `libdlpspec.so` 的 ARM64 ELF 加载段仍为 4 KB 对齐，16 KB 兼容提示记录见 0.11.0 |
+
+**覆盖升级**　先在 0.11.0 现场版保存双测点 Column 内置示例，再用 `adb install -r` 更新到 0.11.1。两条测试仪器记录仍可见。从「筛查记录」打开原存档，整布结果仍为聚酯纤维 49.3%、棉 46.2%、氨纶 4.5%，切换到测点 2 后能独立查看其含量和原始曲线。分别读取两台模拟器安装后的 `base.apk`，文件哈希均与交付包一致。
+
+**复核范围**　首页和引导录自现场包。连接、同步和采集录自同一提交构建的调试包，由测试传输层控制各阶段的时长，结果页运行内置模型。该轮未连接实体手机和仪器，未触发扫描、更新参比或上传光谱。现场包与录屏保存在本地 `dist` 和 `dist/verification-0.11.1`。
+
+| 小屏同步，字号 130% | 横屏引导，字号 130% |
+|:---:|:---:|
+| <img src="images/scan-small.png" width="184" alt="关闭动画后的设备同步进度"> | <img src="images/guide-wide.png" width="446" alt="横屏时织纹、两个测点和正反面采样说明完整显示"> |
+
 ### 0.11.0 光谱界面与现场版
 
 本轮使用工程代码 `5604c12`。安装包 `dist/NanoScan-0.11.0-field.apk` 沿用 `com.gttcgf.nanoscan`，版本代码 7，保留开发者会话入口，系统可调试标志关闭。正式 Release 构建关闭该入口。现场包 SHA-256 为 `fd07aab51eb0336b60f0128539a9cc314e3be711c5c5fd5a5fd12149a56741b5`。
@@ -94,8 +114,6 @@ flowchart TD
 **兼容提示**　APK 签名和 `zipalign -c -P 16 -v 4` 校验通过。包内的 7 个 `assets/r210` 文件和 7 个原生库逐项与 0.10.2 比对，内容相同。ARM64 `libdlpspec.so` 的 ELF 加载段仍按 4 KB 对齐。16 KB 模拟器在冷启动时能复现系统警告，确认后由系统兼容模式运行。应用没有替换厂商库。验证没有涉及关闭兼容模式的 16 KB 设备。
 
 **复核范围**　该版记录使用模拟器、测试账号数据和内置光谱。连接与扫描演示替换蓝牙传输层以便重复观察界面，显示时间由测试控制。没有触发真实仪器扫描、改变参比或上传用户光谱。新版本仍需在手机和 NIR-R210 上复核现场连接与真实按键采集。
-
-<img src="images/scan-small.png" width="250" alt="320 dp 宽、字体 130% 下关闭动画仍可读的同步进度">
 
 ### 0.10.2 现场版真机验收
 
@@ -174,7 +192,7 @@ adb -s "$SERIAL" install -r app/build/outputs/apk/androidTest/debug/app-debug-an
 adb -s "$SERIAL" shell am instrument -w com.gttcgf.nanoscan.test/androidx.test.runner.AndroidJUnitRunner
 ```
 
-**复查动效和布局**　在独立测试模拟器上先用 `adb -s "$SERIAL" shell getconf PAGE_SIZE` 核对 4096 或 16384。在系统设置中开启动画后使用 `-e expectMotion true`，关闭时改成 `false`。以下命令仅针对测试包。`expectAllControls` 用来检查指定尺寸下全部采集选项是否落在当前可见区域。屏幕较小或字体额外放大时，产品本身支持滚动。
+**复查动效和布局**　在独立测试模拟器上先用 `adb -s "$SERIAL" shell getconf PAGE_SIZE` 核对 4096 或 16384。在系统设置中开启动画后使用 `-e expectMotion true`，关闭时改成 `false`。以下命令仅针对测试包。`expectAllControls` 用来检查指定尺寸下全部采集选项、三页指南插图和文案是否完整显示。屏幕较小或字体额外放大时，产品本身支持滚动。
 
 ```sh
 RUNNER=com.gttcgf.nanoscan.test/androidx.test.runner.AndroidJUnitRunner
