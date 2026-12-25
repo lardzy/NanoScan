@@ -41,6 +41,7 @@ public final class OpticalArtworkTest {
             assertNull(inflater.inflate(R.layout.guide_page, null).findViewById(R.id.optics).getBackground());
             assertNull(inflater.inflate(R.layout.nearby_status, null).findViewById(R.id.discovery_art).getBackground());
             assertNull(inflater.inflate(R.layout.dialog_screening, null).findViewById(R.id.analysis_art).getBackground());
+            assertNull(inflater.inflate(R.layout.dialog_sync_style, null).findViewById(R.id.motion_preview).getBackground());
             View scan = inflater.inflate(R.layout.activity_scan_view, null);
             assertNull(scan.findViewById(R.id.motion_panel).getBackground());
             assertNull(scan.findViewById(R.id.optics).getBackground());
@@ -67,6 +68,55 @@ public final class OpticalArtworkTest {
                 frame.recycle();
             }
         });
+    }
+
+    @Test public void choosingOrbitChangesOnlyConnectionAndSync() throws Exception {
+        onMain(() -> {
+            OpticalView optics = new OpticalView(context(), null);
+            optics.setActive(false);
+            assertEquals(SyncStyle.BEAM, optics.getSyncStyle());
+            int width = 688, height = 520;
+            optics.layout(0, 0, width, height);
+            Bitmap a = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            Bitmap b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+            for (OpticalView.Scene scene : OpticalView.Scene.values()) {
+                optics.setScene(scene);
+                optics.setSyncStyle(SyncStyle.BEAM);
+                a.eraseColor(Color.TRANSPARENT);
+                optics.draw(new Canvas(a));
+                optics.setSyncStyle(SyncStyle.ORBIT);
+                b.eraseColor(Color.TRANSPARENT);
+                optics.draw(new Canvas(b));
+                boolean transfer = scene == OpticalView.Scene.CONNECT || scene == OpticalView.Scene.SYNC;
+                assertEquals(scene.name(), !transfer, a.sameAs(b));
+                checkArt(b, "B " + scene);
+            }
+            a.recycle();
+            b.recycle();
+        });
+    }
+
+    @Test public void orbitStaysClearOfTheEdgesThroughoutTheLoop() {
+        for (int h : new int[]{892, 490, 168}) {
+            int w = 648;
+            SpectralOrbit orbit = new SpectralOrbit(w, h, 2f);
+            Bitmap buffer = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Canvas screen = new Canvas(buffer);
+            for (int i = 0; i < 32; i++) {
+                buffer.eraseColor(Color.TRANSPARENT);
+                orbit.draw(screen, i / 32f, i % 2 == 0);
+                if (i < 2) checkArt(buffer, "orbit " + h + "/" + i);
+                for (int x = 0; x < w; x += 4) {
+                    assertEquals("top", 0, Color.alpha(buffer.getPixel(x, 0)));
+                    assertEquals("bottom", 0, Color.alpha(buffer.getPixel(x, h-1)));
+                }
+                for (int y = 0; y < h; y += 4) {
+                    assertEquals("left", 0, Color.alpha(buffer.getPixel(0, y)));
+                    assertEquals("right", 0, Color.alpha(buffer.getPixel(w-1, y)));
+                }
+            }
+            buffer.recycle();
+        }
     }
 
     @Test public void weaveKeepsTextClearEvenWhileHighlightMoves() {

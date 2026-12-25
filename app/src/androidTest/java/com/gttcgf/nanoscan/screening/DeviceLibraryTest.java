@@ -33,6 +33,8 @@ import com.gttcgf.nanoscan.r210.FastScreening;
 import com.gttcgf.nanoscan.r210.R210Scan;
 import com.gttcgf.nanoscan.screening.SpectrumRecord.Scope;
 import com.gttcgf.nanoscan.viewmodel.DeviceDetailsViewModel;
+import com.gttcgf.nanoscan.ui.OpticalView;
+import com.gttcgf.nanoscan.ui.SyncStyle;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -199,6 +201,45 @@ public final class DeviceLibraryTest {
         } finally {
             for (RecordStore.Entry entry : store.list()) if (entry.terms.contains(token)) store.delete(entry);
             context.deleteSharedPreferences(mac);
+        }
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    public void compareSyncStylesBeforeApplying() throws Exception {
+        SyncStyle original = SyncStyle.read(context);
+        SyncStyle.BEAM.apply(context);
+        Intent intent = new Intent(context, DeviceDetailsActivity.class).putExtra("deviceItem", device);
+        try (ActivityScenario<DeviceDetailsActivity> page = ActivityScenario.launch(intent)) {
+            menu(page, R.id.menu_motion, true);
+            waitFor(page, "style preview", a -> a.getSupportFragmentManager().findFragmentByTag("device.sync.style") != null);
+            screenshot("style-beam");
+            page.onActivity(a -> {
+                assertEquals(SyncStyle.BEAM, ((OpticalView) window(R.id.motion_preview)).getSyncStyle());
+                window(R.id.motion_orbit).performClick();
+                assertEquals(SyncStyle.ORBIT, ((OpticalView) window(R.id.motion_preview)).getSyncStyle());
+            });
+            assertEquals(SyncStyle.BEAM, SyncStyle.read(context));
+            page.recreate();
+            runner.waitForIdleSync();
+            screenshot("style-orbit");
+            page.onActivity(a -> {
+                assertTrue(((android.widget.RadioButton) window(R.id.motion_orbit)).isChecked());
+                assertEquals(SyncStyle.ORBIT, ((OpticalView) window(R.id.motion_preview)).getSyncStyle());
+            });
+            dialogButton(page, R.id.motion_cancel);
+            assertEquals(SyncStyle.BEAM, SyncStyle.read(context));
+            menu(page, R.id.menu_motion, false);
+            page.onActivity(a -> window(R.id.motion_orbit).performClick());
+            dialogButton(page, R.id.motion_apply);
+            assertEquals(SyncStyle.ORBIT, SyncStyle.read(context));
+            page.recreate();
+            menu(page, R.id.menu_motion, false);
+            page.onActivity(a -> assertEquals(SyncStyle.ORBIT, ((OpticalView) window(R.id.motion_preview)).getSyncStyle()));
+            page.onActivity(a -> window(R.id.motion_beam).performClick());
+            dialogButton(page, R.id.motion_apply);
+            assertEquals(SyncStyle.BEAM, SyncStyle.read(context));
+        } finally {
+            original.apply(context);
         }
     }
 

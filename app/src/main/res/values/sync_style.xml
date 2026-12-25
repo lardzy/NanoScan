@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="sync_motion">同步动效</string>
+    <string name="sync_beam">A　光谱扇</string>
+    <string name="sync_orbit">B　光谱环</string>
+    <string name="sync_preview_hint">点选预览，应用后下次连接生效。</string>
+    <string name="sync_compact_hint">下次连接生效</string>
+    <string name="sync_static_hint">系统动画已关闭</string>
+    <string name="sync_apply">应用</string>
+    <style name="SyncOption" parent="Widget.AppCompat.CompoundButton.RadioButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:layout_height">match_parent</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingVertical">10dp</item>
+        <item name="android:button">@null</item>
+        <item name="buttonCompat">@null</item>
+        <item name="android:background">@drawable/sync_option</item>
+        <item name="android:gravity">center</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/ink</item>
+    </style>
+    <style name="SyncOptionVertical" parent="SyncOption">
+        <item name="android:layout_width">match_parent</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_weight">0</item>
+    </style>
+</resources>

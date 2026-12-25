@@ -40,6 +40,7 @@ import com.gttcgf.nanoscan.ScanViewActivity;
 import com.gttcgf.nanoscan.r210.R210Scan;
 import com.gttcgf.nanoscan.sdk.ScanSdkRepository;
 import com.gttcgf.nanoscan.ui.OpticalView;
+import com.gttcgf.nanoscan.ui.SyncStyle;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -150,6 +151,26 @@ public final class CaptureFlowTest {
         runner.waitForIdleSync();
     }
 
+    @Test public void savedSyncStyleReachesCalibrationAndReady() throws Exception {
+        SyncStyle previous = SyncStyle.read(context);
+        SyncStyle selected = "A".equals(InstrumentationRegistry.getArguments().getString("syncStyle"))
+                ? SyncStyle.BEAM : SyncStyle.ORBIT;
+        selected.apply(context);
+        Transport transport = new Transport(context, new ISCNIRScanSDK.ScanResults[0]);
+        interceptTransport(transport);
+        try (ActivityScenario<ScanViewActivity> page = ActivityScenario.launch(scanIntent())) {
+            page.onActivity(host -> {
+                OpticalView view = host.findViewById(R.id.optics);
+                assertEquals(selected, view.getSyncStyle());
+            });
+            connect(page, transport);
+            assertEquals(0, transport.count);
+        } finally {
+            previous.apply(context);
+            runner.useDefaultInterceptingActivityFactory();
+        }
+    }
+
     @Test public void twoScansThroughBroadcastsAndExplicitAppend() throws Exception {
         verifyPair(false, false);
     }
@@ -217,6 +238,13 @@ public final class CaptureFlowTest {
             String expected = InstrumentationRegistry.getArguments().getString("expectMotion");
             if (expected != null) assertEquals(Boolean.parseBoolean(expected), motion);
             SystemClock.sleep(560);
+            assertMoving(page, motion);
+            page.onActivity(host -> {
+                OpticalView optics = host.findViewById(R.id.optics);
+                optics.setSyncStyle(SyncStyle.ORBIT);
+                optics.setScene(OpticalView.Scene.SYNC);
+            });
+            SystemClock.sleep(480);
             assertMoving(page, motion);
             page.onActivity(host -> ((OpticalView) host.findViewById(R.id.optics)).setActive(false));
             assertMoving(page, false);
@@ -478,7 +506,17 @@ public final class CaptureFlowTest {
         });
         runner.waitForIdleSync();
         screenshot("calibration");
-        holdForPreview(1900);
+        if (previewMotion() && InstrumentationRegistry.getArguments().containsKey("syncStyle")) {
+            // Equally paced mock traffic for the two comparison clips. Stay below the
+            // final matrix packet, which would ask the real SDK for its active config.
+            for (int i = 0; i < 16; i++) {
+                holdForPreview(520);
+                scenario.onActivity(host -> LocalBroadcastManager.getInstance(host).sendBroadcastSync(
+                        new Intent(ISCNIRScanSDK.ACTION_REQ_CAL_MATRIX)
+                                .putExtra(ISCNIRScanSDK.EXTRA_REF_CAL_MATRIX_SIZE, 240)));
+            }
+            holdForPreview(1000);
+        } else holdForPreview(1900);
         scenario.onActivity(host -> {
             TextView text = host.findViewById(R.id.tv_load_calibration);
             assertTrue(text.isShown());

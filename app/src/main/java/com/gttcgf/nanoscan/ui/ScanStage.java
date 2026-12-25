@@ -53,6 +53,7 @@ public final class ScanStage {
 
     public ScanStage(ActivityScanViewBinding ui, String device) {
         this.ui = ui;
+        ui.optics.setSyncStyle(SyncStyle.read(ui.getRoot().getContext()));
         ui.scanCharts.setClipToOutline(true);
         ui.tvLoadCalibration.setText(ui.getRoot().getResources().getString(R.string.scan_looking, device));
         ui.startScanButton.setEnabled(false);

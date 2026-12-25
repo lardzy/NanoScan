@@ -35,6 +35,8 @@ public final class OpticalView extends View {
     private final Shader violet = new RadialGradient(0,0,1,0xff9c79fe,0x009c79fe,CLAMP);
     private final Shader aqua = new RadialGradient(0,0,1,0xff10cbcf,0x0010cbcf,CLAMP);
     private Dispersion light;
+    private SpectralOrbit orbit;
+    private SyncStyle syncStyle = SyncStyle.BEAM;
     private SpectralWeave weave;
     private Shader thread, ruler;
     private boolean visible, active = true;
@@ -69,6 +71,15 @@ public final class OpticalView extends View {
             mix = animation.getAnimatedFraction();
             invalidate();
         });
+    }
+
+    public SyncStyle getSyncStyle() { return syncStyle; }
+
+    public void setSyncStyle(SyncStyle style) {
+        if (syncStyle == style) return;
+        syncStyle = style;
+        prepareArt(getWidth(), getHeight());
+        invalidate();
     }
 
     public void setScene(Scene next) {
@@ -134,6 +145,7 @@ public final class OpticalView extends View {
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
         light = null;
+        orbit = null;
         weave = null;
         if (w == 0 || h == 0) return;
         prepareArt(w,h);
@@ -150,12 +162,14 @@ public final class OpticalView extends View {
     private void prepareArt(int w, int h) {
         if (w <= 0 || h <= 0) return;
         if (scene == Scene.POINTS && weave == null) weave = new SpectralWeave(w, h, density, 0);
-        if (light == null && (isBeam(scene) || (mix < 1f && isBeam(previous)))) {
-            light = new Dispersion(w,h,density);
+        if (isTransfer(scene) || (mix < 1f && isTransfer(previous))) {
+            if (syncStyle == SyncStyle.ORBIT) {
+                if (orbit == null) orbit = new SpectralOrbit(w, h, density);
+            } else if (light == null) light = new Dispersion(w,h,density);
         }
     }
 
-    private static boolean isBeam(Scene mode) {
+    private static boolean isTransfer(Scene mode) {
         return mode == Scene.CONNECT || mode == Scene.SYNC;
     }
 
@@ -180,8 +194,9 @@ public final class OpticalView extends View {
         if (opacity <= 0) return;
         // Only the short transition needs a compositing layer. Steady loops draw directly.
         if (opacity < 1) canvas.saveLayerAlpha(0, 0, width, height, Math.round(255 * opacity));
-        if (isBeam(mode)) {
-            light.draw(canvas,time,mode == Scene.SYNC);
+        if (isTransfer(mode)) {
+            if (syncStyle == SyncStyle.ORBIT) orbit.draw(canvas,time,mode == Scene.SYNC);
+            else light.draw(canvas,time,mode == Scene.SYNC);
         } else {
             fibers(canvas, width, height, mode == Scene.READY ? .28f : time, mode);
         }
