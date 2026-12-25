@@ -1,6 +1,6 @@
 # NIR-R210 本机快筛 · 验证记录
 
-[返回使用说明](../README.md)　·　Android 0.11.1　·　模型 NIRQ-R210-1.0　·　2026-12-25
+[返回使用说明](../README.md)　·　Android 0.12.0　·　模型 NIRQ-R210-1.0　·　2026-12-25
 
 ## 一条和两条光谱的差别
 
@@ -74,6 +74,25 @@ flowchart TD
 判定包括显示哪些纤维、哪些为确定组分、风险标记和是否按 100% 闭合。所有比较中最大未修约含量差为 **0.000755 个百分点**，存在置信度最大差为 **0.04324 个百分点**。4 份报告位于一位小数取舍边界。两条差异达 78.3 个百分点的实测谱也经模拟器文件选择器导入，分别核对了[自动识别](images/uneven-auto.png)和[指定组分](images/uneven-given.png)。
 
 ## 构建与设备测试
+
+### 0.12.0 同步动效对比与本机记录预测
+
+本机记录功能提交 `5085fcc`，同步动效提交 `ae997d0`。现场包由 `ae997d0` 构建，`9ec884c` 只调整仪器化测试的清理逻辑。应用包名 `com.gttcgf.nanoscan`，版本代码 9。现场包 `dist/NanoScan-0.12.0-field.apk` 的 SHA-256 为 `0c82af25d14b5fcdb9f8cacd806a97c801e6871300f763858ffc144ac40ba46c`。保留开发者入口，关闭系统调试标志。
+
+| 检查内容 | 结果 |
+|---|---|
+| 真机覆盖安装 | 小米 15 Pro，Android 17，4 KB。核对原安装包与 0.11.1 现场版一致，用 `adb install -r` 成功更新。系统应用 ID 与首次安装时间保持不变，已安装 APK 的 SHA-256 与交付包相符。未打开用户光谱或触发实机测量 |
+| 构建与模型 | Debug、Field、Release 各通过 22 项 JVM 测试，Lint 各 0 个错误、93 个警告。现场包签名及 ZIP 对齐通过。与 0.11.1 对比，7 个 `assets/r210` 文件和 7 个原生库逐个哈希一致。原厂库 ELF 对齐情况没有变化 |
+| 仪器化测试 | 两台 Android 16、4 KB、ARM64 模拟器使用飞行模式。1080 × 2400 开启动画、720 × 1600 关闭动画，分别通过 27 项测试。另在 320 × 560 dp 竖屏和 600 × 320 dp 横屏上用 130% 字体检查重点路径 |
+| 同步动效 | 两个样式都沿用设备计数。模拟传入校准系数和矩阵后验证 16% 与 49% 等状态。覆盖预览、取消、应用、重建窗口、重启、暂停及系统关闭动效。对 3 种宽高比各取 32 帧检查光谱环边缘透明度，两种样式在采集、就绪等其他场景逐像素相同 |
+| 采集后重算 | 用内置 Column 和 Hadamard 样例构造 SDK 信号。新记录写入、读回后，波长网格、模型输入及标准 CSV 与直接采集路径相同。另用模拟 SDK 广播通过「仅采集光谱」实际保存 Column 数据，再逐字节比对 |
+| 记录页 | 卡片和预览均能预测，只列出同仪器同模式的其他原始测点。合并前需要确认。模拟保存、重新打开、检索和文件损坏，确认保存副本不修改原文件，损坏不会把上个结果显示成新预测。测试退出前同步恢复临时账号和动效偏好 |
+
+**旧记录覆盖验证**　用 0.11.1 的序列化类及内置样例生成四份演示记录。先在旧版现场包确认列表和预览，再覆盖安装 0.12.0。断网条件下，两种模式均能完成单点、追加同布测点与整布报告。Column 另存后原有四份记录仍在，重启后可重新打开。复核四份光谱文件、设备列表与索引，内容均与测试前相同。这些样例未使用手机中的实测数据。
+
+**精度边界**　旧记录使用单精度绘图波长，未保存重复次数。程序保留实际精度和缺失标记，可能触发网格与重复次数复核提示，独立估计值也可能不合计 100%。新版本保存原始波长与仪器实际返回的重复次数。预测能力和误差边界仍以本页模型验证为准，本轮未重新训练或统计现场精度。
+
+**回放**　本地 `dist/verification-0.12.0/NanoScan-sync-AB.mp4` 为 9 秒模拟器并排录屏。左 A 光谱扇，右 B 光谱环，后期添加样式标题。两侧均由调试包和测试传输层产生。`NanoScan-records.mp4` 录自现场包，用旧格式演示光谱完成预测、合并、测点切换和另存。两段均未连接实体仪器。
 
 ### 0.11.1 透明分光与织纹
 
@@ -172,7 +191,7 @@ flowchart TD
 ```sh
 ./gradlew :app:testFieldUnitTest :app:assembleField :app:lintField
 ./gradlew :app:testDebugUnitTest :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
-./gradlew :app:assembleRelease :app:lintRelease
+./gradlew :app:testReleaseUnitTest :app:assembleRelease :app:lintRelease
 RESEARCH=/path/to/nir-quantification-research
 PYTHON="$RESEARCH/.venv/bin/python"
 OUT="$(mktemp -d)"
@@ -200,6 +219,10 @@ FLOW=com.gttcgf.nanoscan.screening.CaptureFlowTest
 adb -s "$SERIAL" shell am instrument -w -e expectMotion true -e expectAllControls true "$RUNNER"
 adb -s "$SERIAL" shell am instrument -w -e class "$FLOW#twoScansThroughBroadcastsAndExplicitAppend" -e captureLayout true "$RUNNER"
 adb -s "$SERIAL" exec-out run-as com.gttcgf.nanoscan cat cache/calibration.png > calibration.png
+LIBRARY=com.gttcgf.nanoscan.screening.DeviceLibraryTest
+adb -s "$SERIAL" shell am instrument -w -e class "$LIBRARY#predictCardAndPlotThenAppendAndSaveACopy" -e captureLayout true "$RUNNER"
+adb -s "$SERIAL" shell am instrument -w -e class "$LIBRARY#compareSyncStylesBeforeApplying" -e captureLayout true "$RUNNER"
+adb -s "$SERIAL" shell am instrument -w -e class "$FLOW#savedSyncStyleReachesCalibrationAndReady" -e syncStyle B -e previewMotion true "$RUNNER"
 ```
 
-`captureLayout` 会把关键帧存入调试应用缓存。单独使用 `-e previewMotion true` 可延长模拟传输时各状态的停留时间，便于录屏。现场版没有这些测试开关。录制帧率和示例时长无法反映具体手机的渲染性能或仪器采集耗时。
+在最后一条命令中，将 `-e syncStyle B` 改为 `-e syncStyle A` 即可重放相同的传输事件。`captureLayout` 会把关键帧存入调试应用缓存。单独使用 `-e previewMotion true` 可延长模拟传输时各状态的停留时间，便于录屏。现场版没有这些测试开关。录制帧率和示例时长无法反映具体手机的渲染性能或仪器采集耗时。
