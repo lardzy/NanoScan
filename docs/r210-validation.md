@@ -1,6 +1,6 @@
 # NIR-R210 本机快筛 · 验证记录
 
-[返回使用说明](../README.md)　·　Android 0.12.0　·　模型 NIRQ-R210-1.0　·　2026-12-25
+[返回使用说明](../README.md)　·　Android 0.12.1　·　模型 NIRQ-R210-1.0　·　2026-12-25
 
 ## 一条和两条光谱的差别
 
@@ -74,6 +74,22 @@ flowchart TD
 判定包括显示哪些纤维、哪些为确定组分、风险标记和是否按 100% 闭合。所有比较中最大未修约含量差为 **0.000755 个百分点**，存在置信度最大差为 **0.04324 个百分点**。4 份报告位于一位小数取舍边界。两条差异达 78.3 个百分点的实测谱也经模拟器文件选择器导入，分别核对了[自动识别](images/uneven-auto.png)和[指定组分](images/uneven-given.png)。
 
 ## 构建与设备测试
+
+### 0.12.1 连接与同步统一使用光谱环
+
+现场版由 `4490a32` 构建，包名 `com.gttcgf.nanoscan`，版本代码 10。`dist/NanoScan-0.12.1-field.apk` 的 SHA-256 为 `13afec9e69284346f534628f0d848413a3d3e464a137d8ae8957c9ffbdb1a308`。
+
+连接时一个光点移动，同步时两个光点移动。仪器菜单已移除「同步动效」，旧版保存的选择不再读取。使用指南首屏和查找仪器时也显示光谱环。采集画面、设备传输量和本机推理逻辑保持不变。
+
+| 检查范围 | 结果 |
+|---|---|
+| 覆盖安装 | Android 17 手机从 0.12.0 覆盖到 0.12.1，应用 ID 和首次安装时间不变，回读安装包的 SHA-256 与现场版一致。本轮未在手机上操作仪器或读取用户的光谱记录。 |
+| 旧设置 | 两台独立的 Android 16 模拟器在 0.12.0 分别选 A 和 B。升级后关闭系统动画，在相同分辨率和字体下对比连接、同步、指南首屏和就绪画面的内容区，四组静态截图的差异像素均为 0。 |
+| 菜单与本机记录 | 两台模拟器覆盖安装现场版后，菜单均保留检索、连接、设备详情、删除本地参比、删除当前设备和取消。四条演示记录仍可见，断网复测单点预测、追加同布记录及双测点整布报告。 |
+| 界面测试 | 开启和关闭系统动画各通过 27 项仪器化测试。另查 320 × 560 dp 竖屏和 600 × 320 dp 横屏，字体放大至 130%，验证同步文字与操作区分开显示。连接、同步均与光谱环直接绘制的静态帧一致。 |
+| 构建与资产 | Debug、Field、Release 三种构建各通过 22 项单元测试，Lint 各有 93 项警告、0 项错误。与 0.12.0 逐文件核对，内置模型和示例共 7 个文件、原生库 7 个文件的 SHA-256 均未变。 |
+
+本地 `dist/verification-0.12.1/NanoScan-orbit.mp4` 录自模拟器，展示从连接、同步到就绪的界面。测试程序模拟分批传输并控制停留时间，未连接实体仪器或触发扫描。下节 A/B 对比仅适用于 0.12.0。
 
 ### 0.12.0 同步动效对比与本机记录预测
 
@@ -221,8 +237,8 @@ adb -s "$SERIAL" shell am instrument -w -e class "$FLOW#twoScansThroughBroadcast
 adb -s "$SERIAL" exec-out run-as com.gttcgf.nanoscan cat cache/calibration.png > calibration.png
 LIBRARY=com.gttcgf.nanoscan.screening.DeviceLibraryTest
 adb -s "$SERIAL" shell am instrument -w -e class "$LIBRARY#predictCardAndPlotThenAppendAndSaveACopy" -e captureLayout true "$RUNNER"
-adb -s "$SERIAL" shell am instrument -w -e class "$LIBRARY#compareSyncStylesBeforeApplying" -e captureLayout true "$RUNNER"
-adb -s "$SERIAL" shell am instrument -w -e class "$FLOW#savedSyncStyleReachesCalibrationAndReady" -e syncStyle B -e previewMotion true "$RUNNER"
+adb -s "$SERIAL" shell am instrument -w -e class "$LIBRARY#deviceMenuContainsOnlyInstrumentAndLibraryActions" "$RUNNER"
+adb -s "$SERIAL" shell am instrument -w -e class "$FLOW#orbitReachesCalibrationAndReadyWithoutStartingAScan" -e replayPackets true -e previewMotion true "$RUNNER"
 ```
 
-在最后一条命令中，将 `-e syncStyle B` 改为 `-e syncStyle A` 即可重放相同的传输事件。`captureLayout` 会把关键帧存入调试应用缓存。单独使用 `-e previewMotion true` 可延长模拟传输时各状态的停留时间，便于录屏。现场版没有这些测试开关。录制帧率和示例时长无法反映具体手机的渲染性能或仪器采集耗时。
+`captureLayout` 会把关键帧存入调试应用缓存。`-e previewMotion true` 可延长各状态的停留时间。最后一条命令同时启用 `-e replayPackets true`，便于录制分批接收数据时的进度变化。现场版没有这些测试开关。录制帧率和示例时长无法反映具体手机的渲染性能或仪器采集耗时。
