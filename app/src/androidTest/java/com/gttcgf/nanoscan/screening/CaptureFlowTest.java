@@ -152,7 +152,7 @@ public final class CaptureFlowTest {
     }
 
     @Test public void savedSyncStyleReachesCalibrationAndReady() throws Exception {
-        SyncStyle previous = SyncStyle.read(context);
+        SyncStyleSnapshot previous = new SyncStyleSnapshot(context);
         SyncStyle selected = "A".equals(InstrumentationRegistry.getArguments().getString("syncStyle"))
                 ? SyncStyle.BEAM : SyncStyle.ORBIT;
         selected.apply(context);
@@ -166,8 +166,8 @@ public final class CaptureFlowTest {
             connect(page, transport);
             assertEquals(0, transport.count);
         } finally {
-            previous.apply(context);
             runner.useDefaultInterceptingActivityFactory();
+            previous.restore();
         }
     }
 

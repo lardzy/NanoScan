@@ -206,7 +206,7 @@ public final class DeviceLibraryTest {
 
     @Test @SdkSuppress(minSdkVersion = 29)
     public void compareSyncStylesBeforeApplying() throws Exception {
-        SyncStyle original = SyncStyle.read(context);
+        SyncStyleSnapshot original = new SyncStyleSnapshot(context);
         SyncStyle.BEAM.apply(context);
         Intent intent = new Intent(context, DeviceDetailsActivity.class).putExtra("deviceItem", device);
         try (ActivityScenario<DeviceDetailsActivity> page = ActivityScenario.launch(intent)) {
@@ -239,7 +239,7 @@ public final class DeviceLibraryTest {
             dialogButton(page, R.id.motion_apply);
             assertEquals(SyncStyle.BEAM, SyncStyle.read(context));
         } finally {
-            original.apply(context);
+            original.restore();
         }
     }
 
@@ -289,7 +289,7 @@ public final class DeviceLibraryTest {
         File raw = new File(new File(context.getFilesDir(), user),
                 context.getString(R.string.file_nirSpectralData, front.getFileNamePrefix()));
         try {
-            settings.edit().putString(key, user).apply();
+            assertTrue(settings.edit().putString(key, user).commit());
             assertTrue(repo.saveSpectrum(user, front));
             assertTrue(repo.saveSpectrum(user, capture("column-02", "20261223_215422", "样布 A · 反面")));
             assertTrue(repo.saveSpectrum(user, capture("hadamard-01", "20261223_215415", "样布 B")));
@@ -364,7 +364,8 @@ public final class DeviceLibraryTest {
                 assertEquals(1, archive.list().size());
             }
         } finally {
-            settings.edit().putString(key, original).apply();
+            // A final asynchronous apply can be lost when am instrument exits.
+            assertTrue(settings.edit().putString(key, original).commit());
             for (SpectrumRecord row : repo.records(user, local, Collections.singletonList(local))) {
                 repo.deleteSpectralRecord(user, row);
             }
