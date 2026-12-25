@@ -94,8 +94,7 @@
                 android:id="@+id/analysis_art"
                 android:layout_width="match_parent"
                 android:layout_height="122dp"
-                android:layout_marginHorizontal="24dp"
-                android:background="@drawable/optic_hero" />
+                android:layout_marginHorizontal="24dp" />
             <TextView
                 android:id="@+id/progress"
                 android:layout_width="wrap_content"

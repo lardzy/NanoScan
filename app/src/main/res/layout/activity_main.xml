@@ -20,11 +20,11 @@
             style="@style/OpticBrand"
             android:layout_width="0dp"
             android:layout_weight="1"
-            android:singleLine="true"
+            android:maxLines="1"
             app:autoSizeTextType="uniform"
-            app:autoSizeMinTextSize="14sp"
+            app:autoSizeMinTextSize="14dp"
             app:autoSizeMaxTextSize="24sp"
-            app:autoSizeStepGranularity="1sp" />
+            app:autoSizeStepGranularity="1dp" />
         <ImageButton
             android:id="@+id/ib_account"
             style="@style/OpticIcon"
@@ -61,75 +61,67 @@
                 android:layout_height="wrap_content"
                 android:orientation="vertical">
 
-                <androidx.constraintlayout.widget.ConstraintLayout
+                <com.gttcgf.nanoscan.ui.ClothLightView
                     android:id="@+id/fast_screening"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:background="@drawable/optic_hero"
-                    android:foreground="?attr/selectableItemBackground"
+                    android:minHeight="212dp"
+                    android:paddingHorizontal="6dp"
+                    android:paddingVertical="18dp"
+                    android:orientation="vertical"
+                    android:foreground="@drawable/optic_touch"
                     android:clickable="true"
                     android:focusable="true"
                     android:contentDescription="@string/optic_hero">
-
-                    <com.gttcgf.nanoscan.ui.ClothLightView
-                        android:layout_width="0dp"
-                        android:layout_height="0dp"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintBottom_toBottomOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintEnd_toEndOf="parent"
+                    <TextView
+                        android:id="@+id/home_device"
                         android:importantForAccessibility="no"
-                        android:scaleType="centerCrop"
-                        android:src="@drawable/optic_cloth" />
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:minHeight="212dp"
-                        app:layout_constraintTop_toTopOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        android:padding="22dp"
-                        android:background="@drawable/optic_shade"
-                        android:importantForAccessibility="noHideDescendants"
-                        android:orientation="vertical">
-                        <TextView
-                            style="@style/OpticLabel"
-                            android:letterSpacing="0.13"
-                            android:textStyle="bold"
-                            android:textSize="12sp"
-                            android:textColor="#A6DFFF"
-                            android:text="@string/screening_device" />
-                        <TextView
-                            style="@style/OpticHeading"
-                            android:layout_marginTop="9dp"
-                            android:textSize="25sp"
-                            android:textColor="@color/white"
-                            android:text="@string/optic_hero" />
-                        <TextView
-                            style="@style/OpticLabel"
-                            android:layout_marginTop="5dp"
-                            android:textColor="#E1E9FF"
-                            android:maxWidth="210dp"
-                            android:textSize="13sp"
-                            android:text="@string/optic_hero_caption" />
-                        <Space
-                            android:layout_width="1dp"
-                            android:layout_height="0dp"
-                            android:layout_marginTop="24dp"
-                            android:layout_weight="1" />
-                        <TextView
-                            style="@style/OpticHeading"
-                            android:background="@drawable/optic_cta"
-                            android:paddingStart="17dp"
-                            android:paddingEnd="14dp"
-                            android:paddingVertical="8dp"
-                            android:minHeight="42dp"
-                            android:gravity="center"
-                            app:drawableEndCompat="@drawable/optic_arrow"
-                            android:drawablePadding="12dp"
-                            android:textSize="14sp"
-                            android:text="@string/optic_begin" />
-                    </LinearLayout>
-                </androidx.constraintlayout.widget.ConstraintLayout>
+                        style="@style/OpticLabel"
+                        android:letterSpacing="0.13"
+                        android:textStyle="bold"
+                        android:textSize="12sp"
+                        android:textColor="@color/optical_blue"
+                        android:text="@string/screening_device" />
+                    <TextView
+                        android:id="@+id/home_headline"
+                        android:importantForAccessibility="no"
+                        style="@style/OpticHeading"
+                        android:layout_marginTop="9dp"
+                        android:textSize="27sp"
+                        android:textColor="@color/ink"
+                        android:text="@string/optic_hero" />
+                    <TextView
+                        android:id="@+id/home_caption"
+                        android:importantForAccessibility="no"
+                        style="@style/OpticLabel"
+                        android:layout_marginTop="5dp"
+                        android:breakStrategy="balanced"
+                        android:textColor="@color/subtle_ink"
+                        android:maxWidth="210dp"
+                        android:textSize="13sp"
+                        android:text="@string/optic_hero_caption" />
+                    <Space
+                        android:layout_width="1dp"
+                        android:layout_height="0dp"
+                        android:layout_marginTop="24dp"
+                        android:layout_weight="1" />
+                    <TextView
+                        android:id="@+id/home_enter"
+                        android:importantForAccessibility="no"
+                        style="@style/OpticHeading"
+                        android:background="@drawable/optic_cta"
+                        android:paddingStart="17dp"
+                        android:paddingEnd="14dp"
+                        android:paddingVertical="8dp"
+                        android:minHeight="42dp"
+                        android:gravity="center"
+                        app:drawableEndCompat="@drawable/optic_arrow"
+                        app:drawableTint="@color/white"
+                        android:textColor="@color/white"
+                        android:drawablePadding="12dp"
+                        android:textSize="14sp"
+                        android:text="@string/optic_begin" />
+                </com.gttcgf.nanoscan.ui.ClothLightView>
 
                 <LinearLayout
                     style="@style/OpticSurface"

@@ -41,10 +41,10 @@
     <string name="scan_select_hint">请核对仪器名称和蓝牙地址</string>
     <style name="ScanPanelTitle" parent="OpticHeading">
         <item name="android:textSize">18sp</item>
-        <item name="android:textColor">@color/white</item>
+        <item name="android:textColor">@color/ink</item>
     </style>
     <style name="ScanPanelCaption" parent="OpticLabel">
-        <item name="android:textColor">#C2D3F1</item>
+        <item name="android:textColor">@color/subtle_ink</item>
         <item name="android:textSize">13sp</item>
         <item name="android:layout_marginTop">5dp</item>
         <item name="android:gravity">center</item>

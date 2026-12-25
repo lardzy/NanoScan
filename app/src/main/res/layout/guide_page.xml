@@ -14,24 +14,11 @@
         android:paddingHorizontal="20dp"
         android:orientation="vertical">
 
-        <FrameLayout
-            android:id="@+id/art"
+        <com.gttcgf.nanoscan.ui.OpticalView
+            android:id="@+id/optics"
             android:layout_width="match_parent"
             android:layout_height="258dp"
-            android:background="@drawable/optic_hero"
-            android:importantForAccessibility="noHideDescendants">
-            <ImageView
-                android:id="@+id/cloth"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:scaleType="centerCrop"
-                android:visibility="gone"
-                android:importantForAccessibility="no" />
-            <com.gttcgf.nanoscan.ui.OpticalView
-                android:id="@+id/optics"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent" />
-        </FrameLayout>
+            android:importantForAccessibility="no" />
 
         <LinearLayout
             android:id="@+id/copy"
@@ -50,12 +37,14 @@
             <TextView
                 android:id="@+id/guide_title"
                 style="@style/OpticHeading"
+                android:breakStrategy="balanced"
                 android:layout_marginTop="11dp"
                 android:textSize="26sp"
                 android:accessibilityHeading="true" />
             <TextView
                 android:id="@+id/guide_content_text"
                 style="@style/OpticLabel"
+                android:breakStrategy="balanced"
                 android:layout_marginTop="14dp"
                 android:lineSpacingExtra="6dp"
                 android:textSize="16sp" />

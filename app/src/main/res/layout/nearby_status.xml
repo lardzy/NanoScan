@@ -7,8 +7,7 @@
     <com.gttcgf.nanoscan.ui.OpticalView
         android:id="@+id/discovery_art"
         android:layout_width="match_parent"
-        android:layout_height="@dimen/nearby_height"
-        android:background="@drawable/optic_hero" />
+        android:layout_height="@dimen/nearby_height" />
     <TextView
         android:id="@+id/discovery_title"
         style="@style/OpticHeading"

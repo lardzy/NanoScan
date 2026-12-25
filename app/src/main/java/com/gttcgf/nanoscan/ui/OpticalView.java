@@ -8,17 +8,12 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RadialGradient;
 import android.graphics.Shader;
-import android.graphics.SweepGradient;
-import android.graphics.drawable.Drawable;
+import android.graphics.PathMeasure;
 import android.os.Build;
 import android.provider.Settings;
 import android.util.AttributeSet;
 import android.view.View;
 import android.view.animation.AnimationUtils;
-
-import androidx.appcompat.content.res.AppCompatResources;
-
-import com.gttcgf.nanoscan.R;
 
 /**
  * Decorative optics for the guide and for the intervals without a measured spectrum.
@@ -34,12 +29,14 @@ public final class OpticalView extends View {
     private final Paint brush = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.DITHER_FLAG);
     private final Path path = new Path();
     private final float density;
-    private final Prism prism;
-    private final Shader halo = new RadialGradient(0, 0, 1, new int[]{
-            0xffffffff, 0xc8dbfbff, 0x536acaff, 0x16369dff, 0x003376ff},
-            new float[]{0, .04f, .15f, .47f, 1}, CLAMP);
-    private final Shader light = new RadialGradient(0, 0, 1, 0x5053a6ff, 0x0016419c, CLAMP);
-    private Shader background, thread, sweep, ruler, lowerEdge;
+    private final PathMeasure guide = new PathMeasure();
+    private final float[] cursor = new float[2];
+    private final Shader blue = new RadialGradient(0,0,1,0xff5584fd,0x005584fd,CLAMP);
+    private final Shader violet = new RadialGradient(0,0,1,0xff9c79fe,0x009c79fe,CLAMP);
+    private final Shader aqua = new RadialGradient(0,0,1,0xff10cbcf,0x0010cbcf,CLAMP);
+    private Dispersion light;
+    private SpectralWeave weave;
+    private Shader thread, ruler;
     private boolean visible, active = true;
     private Scene scene = Scene.CONNECT;
     private Scene previous;
@@ -63,7 +60,6 @@ public final class OpticalView extends View {
 
     public OpticalView(Context context, AttributeSet attrs) {
         super(context, attrs);
-        prism = new Prism();
         density = getResources().getDisplayMetrics().density;
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         brush.setStrokeCap(Paint.Cap.ROUND);
@@ -83,6 +79,7 @@ public final class OpticalView extends View {
         previousPhase = phase;
         mix = 1f;
         scene = next;
+        prepareArt(getWidth(), getHeight());
         updateAnimation();
         if (transition) dissolve.start();
         invalidate();
@@ -136,19 +133,30 @@ public final class OpticalView extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldW, int oldH) {
+        light = null;
+        weave = null;
         if (w == 0 || h == 0) return;
-        background = new RadialGradient(.51f*w, .48f*h, .7f * Math.max(w,h),
-                new int[]{0xff152956, 0xff0a1731, 0xff050d20}, null, CLAMP);
+        prepareArt(w,h);
         thread = new LinearGradient(0, 0, w, 0,
-                new int[]{0xff8c62ff, 0xff7585ff, 0xff46baff, 0xff50f3ed, 0xffecffdc,
-                        0xffffd397, 0xffff91ac, 0xffba84ff, 0xff747bfe},
-                new float[]{0, .13f, .25f, .38f, .55f, .64f, .73f, .88f, 1}, CLAMP);
-        sweep = new LinearGradient(-w * .31f, 0, w * .055f, 0,
-                new int[]{0x0054c9ff, 0x102eb2ff, 0x425acfff, 0x7879ffff, 0x002345ff},
-                new float[]{0, .58f, .8f, .849f, 1}, CLAMP);
+                new int[]{0x00825af1,0x88825af1,0xff7949f7,0xff355ff2,
+                        0xff0088e2,0xff00bbbd,0xff40cdbc,0xffffa75e,0xffed728d,
+                        0xa88469ed,0x008469ed},
+                new float[]{0,.07f,.17f,.30f,.432f,.549f,.615f,.702f,.797f,.907f,1}, CLAMP);
         ruler = new LinearGradient(0, 0, 0, h, new int[]{
-                0x00c2faff, 0xf2e9ffff, 0x00b1f3ff}, null, CLAMP);
-        lowerEdge = new LinearGradient(0, h * .8f, 0, h, 0x00091328, 0xff091328, CLAMP);
+                0x002d75ed,0x002d75ed,0x9b3975fc,0xde226eff,0x8600aabd,0x0000aabd,0x0000aabd},
+                new float[]{0,.075f,.295f,.50f,.73f,.925f,1}, CLAMP);
+    }
+
+    private void prepareArt(int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        if (scene == Scene.POINTS && weave == null) weave = new SpectralWeave(w, h, density, 0);
+        if (light == null && (isBeam(scene) || (mix < 1f && isBeam(previous)))) {
+            light = new Dispersion(w,h,density);
+        }
+    }
+
+    private static boolean isBeam(Scene mode) {
+        return mode == Scene.CONNECT || mode == Scene.SYNC;
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -161,51 +169,38 @@ public final class OpticalView extends View {
             postOnAnimationDelayed(drawNextFrame, 26);
         }
         if (scene == Scene.POINTS) {
-            point(c, .35f*w, .72f*h, phase*2 % 1);
-            point(c, .74f*w, .37f*h, (phase*2 + .5f) % 1);
+            weave.draw(c,phase);
             return;
         }
-        fill(background, 255);
-        c.drawRect(0,0,w,h,brush);
-        if (mix < 1f) {
-            drawLayer(c, w, h, previous, previousPhase, 1f - mix);
-        }
-        drawLayer(c, w, h, scene, phase, mix);
-        fill(lowerEdge, 255);
-        c.drawRect(0, .8f*h, w, h, brush);
+        if (mix < 1f) drawLayer(c,w,h,previous,previousPhase,1f-mix);
+        drawLayer(c,w,h,scene,phase,mix);
     }
 
     private void drawLayer(Canvas canvas, float width, float height, Scene mode, float time, float opacity) {
         if (opacity <= 0) return;
         // Only the short transition needs a compositing layer. Steady loops draw directly.
         if (opacity < 1) canvas.saveLayerAlpha(0, 0, width, height, Math.round(255 * opacity));
-        if (mode == Scene.CONNECT || mode == Scene.SYNC) {
-            prism.draw(canvas, width, height, time, mode == Scene.SYNC);
+        if (isBeam(mode)) {
+            light.draw(canvas,time,mode == Scene.SYNC);
         } else {
             fibers(canvas, width, height, mode == Scene.READY ? .28f : time, mode);
         }
         if (opacity < 1) canvas.restore();
     }
 
-    private void point(Canvas c, float x, float y, float t) {
-        glow(c, x, y, 32*density, 32*density, halo, 215);
-        stroke(0xffffffff, 1.5f*density);
-        c.drawCircle(x,y,9*density,brush);
-        brush.setAlpha((int)(190*(1-t)));
-        c.drawCircle(x,y,(10+22*t)*density,brush);
-    }
-
     private void fibers(Canvas c, float w, float h, float t, Scene scene) {
-        float extent = Math.min(h, .84f*w);
+        float extent = Math.min(h, .87f*w);
         float mid = h*.5f, angle = t*TAU;
         boolean reference = scene == Scene.REFERENCE;
-        float motion = scene == Scene.READY ? Math.max(.52f, Math.min(.86f, w/h*.4f)) : 1f;
-        float amp = extent * (reference ? .26f : .43f) * motion;
+        float motion = scene == Scene.READY ? .70f : 1f;
+        float amp = extent * (reference ? .26f : .46f) * motion;
         float crest = .61f + .045f*(float)Math.sin(angle);
         float drift = .065f*(float)Math.sin(2*angle);
-        glow(c, w * crest, mid - amp*.24f, w*.48f, extent*.56f, light, 225);
+        glow(c,w*.246f,mid,w*.242f,extent*.345f,violet,34);
+        glow(c,w*.52f,mid,w*.36f,extent*.45f,aqua,37);
+        glow(c,w*.778f,mid,w*.22f,extent*.334f,blue,24);
         // Each filament shares the same knots. Offset tangents give the mesh its folds.
-        final int count = 40;
+        final int count = 32;
         for (int i = 0; i <= count; i++) {
             float u = i / (float) count;
             float f = u-.5f;
@@ -224,27 +219,36 @@ public final class OpticalView extends View {
             path.cubicTo(w*(crest+.08f+f*.05f),e, w*(.71f+f*.12f),g, w*(.80f+f*.06f),g);
             path.cubicTo(.91f*w,g, w*.91f,k, w*1.08f,k);
             boolean edge = i == 0 || i == count;
-            stroke(0xffffffff, (edge ? .98f : .53f) * density);
+            stroke(0xffffffff, (edge ? 1.35f : .65f) * density);
             brush.setShader(thread);
-            brush.setAlpha(edge ? 205 : (int)(53+80*Math.abs(f)));
+            brush.setAlpha(edge ? 238 : (int)(61+115*Math.abs(f)));
             c.drawPath(path,brush);
             if (edge) {
-                brush.setAlpha(20);
-                brush.setStrokeWidth(density*6);
+                brush.setAlpha(25);
+                brush.setStrokeWidth(density*4);
                 c.drawPath(path,brush);
+            }
+            if (i == count/2 && scene != Scene.READY) {
+                guide.setPath(path,false);
+                float span = (t * (scene == Scene.ANALYZE ? 3 : 2)) % 1;
+                guide.getPosTan(guide.getLength()*span,cursor,null);
             }
         }
         if (scene == Scene.READY) return;
-        float position = (t * (scene == Scene.ANALYZE ? 3 : 2)) % 1;
-        float x = (-.06f + position*1.3f)*w;
-        c.save();
-        c.translate(x,0);
-        fill(sweep, 200);
-        c.drawRect(-w*.31f,0,w*.055f,h,brush);
-        stroke(0xffffffff, density*.8f);
+        float x = cursor[0], y = cursor[1];
+        float visible = Math.min(1f,Math.min(x,w-x)/(w*.16f));
+        if (visible <= 0) return;
+        glow(c,x,mid,Math.min(.11f*w,Math.min(x,w-x)),extent*.465f,blue,(int)(66*visible));
+        stroke(0xffffffff,density*.92f);
         brush.setShader(ruler);
-        c.drawLine(0,0,0,h,brush);
-        c.restore();
+        brush.setAlpha((int)(232*visible));
+        c.drawLine(x,0,x,h,brush);
+        float dot = Math.min(density*4.6f,extent*.056f);
+        fill(null,(int)(255*visible));
+        c.drawCircle(x,y,dot,brush);
+        brush.setColor(0xff225be7);
+        brush.setAlpha((int)(255*visible));
+        c.drawCircle(x,y,dot*.68f,brush);
     }
 
     private void fill(Shader shader, int opacity) {
@@ -268,76 +272,5 @@ public final class OpticalView extends View {
         fill(gradient,alpha);
         c.drawCircle(0,0,1,brush);
         c.restore();
-    }
-
-    /** Local coordinates in units of the prism's half-width. */
-    private final class Prism {
-        // WebP stores only the ray-traced glass. The beam, spectrum and caustics are live.
-        private final Drawable glass = AppCompatResources.getDrawable(getContext(), R.drawable.optic_prism);
-        private final Shader beam = new LinearGradient(0, -.085f, 0, .085f,
-                new int[]{0x0032b5ff,0x5171d6ff,0xccbcf5ff,0xf9ffffff,0xccbcf5ff,0x5171d6ff,0x0032b5ff},
-                new float[]{0,.32f,.44f,.5f,.56f,.68f,1},CLAMP);
-        private final Shader fan = new SweepGradient(0,0,
-                new int[]{0x00f45072,0x91ff6471,0xcfffa164,0xdfedffae,0xc25ceeca,0xe43fe3ff,
-                        0xe14983ff,0xd55244ff,0x9caa52fc,0x00b35dfe,0x00b35dfe},
-                new float[]{0,.012f,.021f,.033f,.048f,.06f,.074f,.088f,.1f,.113f,1});
-        Prism() {
-            // Orthographic scale and optical axis from tools/optics/render_prism.py.
-            glass.setBounds(-1270,-1270,1270,1270);
-            glass.setFilterBitmap(true);
-        }
-
-        void draw(Canvas c, float w, float h, float t, boolean syncing) {
-            float r = Math.min(w*.231f,h*.384f);
-            float pulse = .5f-.5f*(float)Math.cos(TAU*t*2);
-            float center = w*.439f;
-            float left = -center/r, right = (w-center)/r;
-            float incidentX = -.592f, incidentY = .098f;
-            float exitX = .524f, exitY = -.016f;
-            c.save();
-            c.translate(center,h*.515f);
-            c.scale(r,r);
-            glow(c,0,0,2.4f,1.66f,light,203);
-            glow(c,.08f,.886f,1.49f,.16f,light,182);
-            c.save();
-            c.scale(.001f,.001f);
-            glass.draw(c);
-            c.restore();
-
-            c.save();
-            c.translate(incidentX,incidentY);
-            c.rotate(-17f);
-            fill(beam, 230);
-            c.drawRect(left-1,-.085f,0,.085f,brush);
-            stroke(0xfff2fcff,.011f);
-            c.drawLine(left-1,0,0,0,brush);
-            float pulseX = (left-.52f) * (1 - ((t*3)%1));
-            glow(c,pulseX,0,.44f,.085f,halo,230);
-            c.restore();
-            stroke(0x4899dfff,.063f);
-            c.drawLine(incidentX,incidentY,exitX,exitY,brush);
-            stroke(0xfff9ffff,.018f);
-            c.drawLine(incidentX,incidentY,exitX,exitY,brush);
-
-            c.save();
-            c.translate(exitX,exitY);
-            float open = syncing ? .88f+.11f*pulse : .58f+.26f*pulse;
-            c.scale(1,open);
-            c.rotate(-6f);
-            fill(fan, (int)(215+40*pulse));
-            c.drawRect(0,0,right*2,right*2,brush);
-            for (int i=0; i<18; i++) {
-                float angle = .064f+i*.033f;
-                stroke(0x25e6ffff,.005f+(i%4)*.0015f);
-                c.drawLine(0,0,right*1.3f,right*1.3f*(float)Math.tan(angle),brush);
-            }
-            c.restore();
-            glow(c,incidentX,incidentY,.39f,.39f,halo,230);
-            glow(c,exitX,exitY,.64f,.64f,halo,255);
-            glow(c,exitX,exitY,.68f,.066f,halo,235);
-            glow(c,-.180f,-.81f,.22f,.22f,halo,150);
-            glow(c,.79f,.831f,.51f,.063f,halo,172);
-            c.restore();
-        }
     }
 }

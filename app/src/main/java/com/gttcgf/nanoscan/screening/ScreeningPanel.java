@@ -46,7 +46,6 @@ final class ScreeningPanel {
     ScreeningPanel(DialogScreeningBinding binding, Actions actions, boolean device) {
         this.binding = binding;
         binding.analysisArt.setScene(OpticalView.Scene.ANALYZE);
-        binding.analysisArt.setClipToOutline(true);
         body = binding.body;
         ui = new ScreenViews(body.getContext());
         action = actions;

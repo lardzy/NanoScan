@@ -62,6 +62,13 @@ public final class IntroGuideActivity extends AppCompatActivity {
         updateNavigation(binding.viewPager.getCurrentItem(),adapter.getItemCount());
     }
 
+    @Override protected void onRestoreInstanceState(Bundle state) {
+        super.onRestoreInstanceState(state);
+        // Restore the back button before the first measure. ViewPager2 can otherwise
+        // reveal it during layout, leaving a zero-width button until the next swipe.
+        updateNavigation(binding.viewPager.getCurrentItem(), binding.viewPager.getAdapter().getItemCount());
+    }
+
     private void updateNavigation(int page, int count) {
         boolean last = page == count-1;
         binding.previousStep.setVisibility(page == 0 ? View.GONE : View.VISIBLE);

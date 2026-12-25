@@ -185,7 +185,6 @@
                     android:id="@+id/motion_panel"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
-                    android:background="@drawable/optic_hero"
                     android:orientation="vertical">
                     <com.gttcgf.nanoscan.ui.OpticalView
                         android:id="@+id/optics"
@@ -218,7 +217,7 @@
                             <TextView
                                 android:id="@+id/tv_load_calibration_value"
                                 style="@style/ScanPanelTitle"
-                                android:textColor="#98E9FF"
+                                android:textColor="@color/optical_blue"
                                 android:layout_marginStart="8dp"
                                 android:visibility="gone" />
                         </LinearLayout>
@@ -229,8 +228,8 @@
                             android:layout_marginTop="@dimen/scan_stage_gap"
                             app:trackThickness="4dp"
                             app:trackCornerRadius="2dp"
-                            app:indicatorColor="#81E6F6"
-                            app:trackColor="#283C5E"
+                            app:indicatorColor="@color/optical_blue"
+                            app:trackColor="#D9E2F4"
                             android:visibility="gone" />
                         <TextView
                             android:id="@+id/tv_load_calibration"

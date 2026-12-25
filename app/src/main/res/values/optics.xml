@@ -6,9 +6,11 @@
     <color name="faint_line">#E0E6F0</color>
     <color name="optical_blue">#2457CE</color>
     <color name="blue_mist">#E9F0FF</color>
-    <color name="night_glass">#091328</color>
     <color name="critical">#B33241</color>
     <color name="positive">#007764</color>
+    <dimen name="guide_header_min_height">62dp</dimen>
+    <dimen name="guide_nav_top">8dp</dimen>
+    <dimen name="guide_nav_bottom">16dp</dimen>
 
     <style name="OpticLabel" parent="LibraryText">
         <item name="android:textColor">@color/subtle_ink</item>
@@ -108,11 +110,11 @@
     <string name="optic_skip">先进入首页</string>
     <string name="guide_previous">上一步</string>
     <string name="optic_intro_device">连接附近的仪器</string>
-    <string name="optic_intro_pair">打开手机蓝牙和仪器电源。在「我的仪器」添加设备，核对蓝牙地址后连接，等到仪器就绪。</string>
-    <string name="optic_intro_samples">同一块布，多测一点</string>
-    <string name="optic_intro_measure">确认参比有效，让面料贴合采集口。测完正面，点「追加测点」再测反面。测量时保持布样稳定。</string>
-    <string name="optic_intro_report">整布和测点，分别看</string>
-    <string name="optic_intro_screen">选择「本机快筛」，查看整布含量与各测点结果。差异较大时仍保留整布参考值，请结合复核提示判断。</string>
+    <string name="optic_intro_pair">打开蓝牙和仪器电源。在「我的仪器」添加设备，核对蓝牙地址后连接。</string>
+    <string name="optic_intro_samples">正反面各测一次</string>
+    <string name="optic_intro_measure">确认参比有效，将布样贴稳采集口。测完正面，点「追加测点」再测反面。</string>
+    <string name="optic_intro_report">对照整布与测点</string>
+    <string name="optic_intro_screen">选择「本机快筛」。测点差异较大时，仍会显示整布参考值，请按提示复核。</string>
     <string name="optic_guide_done">完成</string>
     <string name="optic_guide_label">使用指南 · %1$d / %2$d</string>
 </resources>

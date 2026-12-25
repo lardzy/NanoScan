@@ -11,16 +11,17 @@
         android:layout_height="wrap_content"
         android:paddingStart="20dp"
         android:paddingEnd="10dp"
-        android:minHeight="62dp"
+        android:minHeight="@dimen/guide_header_min_height"
         android:gravity="center_vertical">
         <TextView
             style="@style/OpticBrand"
             android:layout_width="0dp"
             android:layout_weight="1"
             android:textSize="20sp"
-            android:singleLine="true"
+            android:maxLines="1"
             app:autoSizeTextType="uniform"
-            app:autoSizeMinTextSize="13sp"
+            app:autoSizeMinTextSize="14dp"
+            app:autoSizeStepGranularity="1dp"
             app:autoSizeMaxTextSize="20sp" />
         <com.google.android.material.button.MaterialButton
             android:id="@+id/skip"
@@ -40,8 +41,8 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:paddingHorizontal="22dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="16dp"
+        android:paddingTop="@dimen/guide_nav_top"
+        android:paddingBottom="@dimen/guide_nav_bottom"
         android:gravity="center_vertical">
 
         <ImageButton

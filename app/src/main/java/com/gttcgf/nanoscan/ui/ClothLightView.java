@@ -2,36 +2,26 @@ package com.gttcgf.nanoscan.ui;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
-import android.graphics.ComposeShader;
-import android.graphics.LinearGradient;
-import android.graphics.Matrix;
-import android.graphics.Paint;
-import android.graphics.PorterDuff;
-import android.graphics.PorterDuffXfermode;
-import android.graphics.Shader;
-import android.graphics.drawable.BitmapDrawable;
 import android.util.AttributeSet;
+import android.view.View;
 import android.view.animation.PathInterpolator;
+import android.widget.LinearLayout;
 
-import androidx.appcompat.widget.AppCompatImageView;
+import com.gttcgf.nanoscan.R;
 
-/** One pass of colored light across the actual weave. Dark gaps in the textile stay dark. */
-public final class ClothLightView extends AppCompatImageView {
+/** A single sweep along the home page weave. Keep its resting frame after leaving. */
+public final class ClothLightView extends LinearLayout {
     private final ValueAnimator light = ValueAnimator.ofFloat(0f, 1f);
-    private final Matrix position = new Matrix();
-    private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
+    private SpectralWeave threads;
+    private int lastActionEnd;
     private boolean visible, played;
-    private LinearGradient spectrum;
-    private BitmapShader fabric;
     private float fraction;
     private long lastDraw;
 
     public ClothLightView(Context context, AttributeSet attrs) {
         super(context, attrs);
-        paint.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.SCREEN));
+        setWillNotDraw(false);
         light.setStartDelay(180);
         light.setDuration(2350);
         light.setInterpolator(new PathInterpolator(.28f, .08f, .36f, 1f));
@@ -44,18 +34,29 @@ public final class ClothLightView extends AppCompatImageView {
         });
     }
 
-    @Override protected void onSizeChanged(int width, int height, int oldWidth, int oldHeight) {
-        super.onSizeChanged(width, height, oldWidth, oldHeight);
-        if (width <= 0 || height <= 0 || !(getDrawable() instanceof BitmapDrawable)) return;
-        Bitmap cloth = ((BitmapDrawable) getDrawable()).getBitmap();
-        fabric = new BitmapShader(cloth, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP);
-        spectrum = new LinearGradient(0, 0, .46f * width, -.18f * width,
-                new int[]{0x00a371ff, 0x619852ff, 0x903570ff, 0x995aefff, 0x99b2fff4,
-                        0xafffffff, 0x82ffdd89, 0x4eff7790, 0x00ff869d},
-                new float[]{0, .2f, .32f, .43f, .47f, .51f, .57f, .69f, 1}, Shader.TileMode.CLAMP);
-        // Multiply by the original yarn texture before the screen blend. No mesh warping.
-        paint.setShader(new ComposeShader(fabric, spectrum, PorterDuff.Mode.MULTIPLY));
+    @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        super.onLayout(changed, l, t, r, b);
+        View caption = findViewById(R.id.home_caption);
+        View action = findViewById(R.id.home_enter);
+        int actionEnd = endOf(action);
+        if (getWidth() <= actionEnd || getHeight() == 0) {
+            threads = null;
+            return;
+        }
+        if (threads == null || changed || lastActionEnd != actionEnd) {
+            threads = new SpectralWeave(getWidth(), getHeight(),
+                    getResources().getDisplayMetrics().density, actionEnd);
+            lastActionEnd = actionEnd;
+        }
+        int textEnd = Math.max(endOf(caption), Math.max(endOf(findViewById(R.id.home_device)),
+                endOf(findViewById(R.id.home_headline))));
+        // Base the blank area on the measured children, including scaled and wrapped text.
+        threads.protectText(textEnd, caption.getBottom());
         updateLight();
+    }
+
+    private int endOf(View child) {
+        return getLayoutDirection() == LAYOUT_DIRECTION_RTL ? getWidth() - child.getLeft() : child.getRight();
     }
 
     @Override public void onVisibilityAggregated(boolean showing) {
@@ -78,19 +79,17 @@ public final class ClothLightView extends AppCompatImageView {
     private void updateLight() {
         if (!visible || !hasWindowFocus() || !isAttachedToWindow()) {
             if (light.isStarted()) light.end();
-        } else if (!played && spectrum != null) {
+        } else if (!played && threads != null) {
             played = true;
             if (ValueAnimator.areAnimatorsEnabled() && !isInEditMode()) light.start();
         }
     }
 
     @Override protected void onDraw(Canvas canvas) {
-        super.onDraw(canvas);
-        if (spectrum == null || fraction <= 0f || fraction >= 1f) return;
-        fabric.setLocalMatrix(getImageMatrix());
-        float offset = getWidth() * (-.76f + fraction * 1.82f);
-        position.setTranslate(offset, 0);
-        spectrum.setLocalMatrix(position);
-        canvas.drawRect(0, 0, getWidth(), getHeight(), paint);
+        if (threads == null) return;
+        canvas.save();
+        if (getLayoutDirection() == LAYOUT_DIRECTION_RTL) canvas.scale(-1, 1, getWidth() * .5f, 0);
+        threads.draw(canvas, fraction);
+        canvas.restore();
     }
 }

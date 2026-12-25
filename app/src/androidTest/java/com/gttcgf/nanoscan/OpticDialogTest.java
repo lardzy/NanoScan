@@ -5,6 +5,7 @@ import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Paint;
+import android.graphics.Rect;
 import android.os.Bundle;
 import android.os.SystemClock;
 import android.view.View;
@@ -12,6 +13,7 @@ import android.widget.EditText;
 import android.widget.TextView;
 
 import androidx.fragment.app.DialogFragment;
+import androidx.recyclerview.widget.RecyclerView;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
@@ -44,6 +46,23 @@ public final class OpticDialogTest {
         InstrumentationRegistry.getInstrumentation().waitForIdleSync();
     }
 
+    private static void checkGuideFrame(ActivityScenario<IntroGuideActivity> guide) {
+        if (!"true".equals(InstrumentationRegistry.getArguments().getString("expectAllControls"))) return;
+        idle();
+        guide.onActivity(host -> {
+            ViewPager2 pager = host.findViewById(R.id.viewPager);
+            RecyclerView pages = (RecyclerView) pager.getChildAt(0);
+            RecyclerView.ViewHolder current = pages.findViewHolderForAdapterPosition(pager.getCurrentItem());
+            assertNotNull(current);
+            for (int id : new int[]{R.id.optics, R.id.guide_title, R.id.guide_content_text}) {
+                View element = current.itemView.findViewById(id);
+                Rect visible = new Rect();
+                assertTrue(element.getGlobalVisibleRect(visible));
+                assertEquals(host.getResources().getResourceEntryName(id), element.getHeight(), visible.height());
+            }
+        });
+    }
+
     @Test public void guidePreservesPageAndReplayAction() throws Exception {
         Intent intent = IntroGuideActivity.replay(InstrumentationRegistry.getInstrumentation().getTargetContext());
         try (ActivityScenario<IntroGuideActivity> guide = ActivityScenario.launch(intent)) {
@@ -52,6 +71,7 @@ public final class OpticDialogTest {
                 assertEquals(host.getString(R.string.optic_back_home), ((TextView) host.findViewById(R.id.skip)).getText());
             });
             screenshot("guide-start");
+            checkGuideFrame(guide);
             guide.onActivity(host -> ((ViewPager2) host.findViewById(R.id.viewPager)).setCurrentItem(1, false));
             idle();
             guide.recreate();
@@ -59,14 +79,19 @@ public final class OpticDialogTest {
             guide.onActivity(host -> {
                 ViewPager2 pager = host.findViewById(R.id.viewPager);
                 assertEquals(1, pager.getCurrentItem());
-                assertTrue(host.findViewById(R.id.previous_step).isShown());
+                View previous = host.findViewById(R.id.previous_step);
+                View next = host.findViewById(R.id.next_step);
+                assertTrue(previous.isShown() && previous.getWidth() > 0);
+                assertTrue(next.getRight() <= ((View) next.getParent()).getWidth());
             });
             screenshot("guide-cloth");
+            checkGuideFrame(guide);
             guide.onActivity(host -> ((ViewPager2) host.findViewById(R.id.viewPager)).setCurrentItem(2, false));
             idle();
             guide.onActivity(host -> assertEquals(host.getString(R.string.optic_guide_done),
                     ((TextView) host.findViewById(R.id.next_step)).getText()));
             screenshot("guide-report");
+            checkGuideFrame(guide);
         }
     }
 

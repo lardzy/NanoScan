@@ -79,7 +79,6 @@ public class MainActivity extends AppCompatActivity implements View.OnClickListe
         binding.ibAccount.setOnClickListener(this);
 
         binding.fastScreening.setOnClickListener(v -> ScreeningDialog.showOn(this));
-        binding.fastScreening.setClipToOutline(true);
         binding.homeGuide.setOnClickListener(v -> startActivity(IntroGuideActivity.replay(this)));
         binding.homeHistory.setOnClickListener(v -> ScreeningDialog.showHistoryOn(this));
         binding.clearSearch.setOnClickListener(v -> binding.etSearch.setText(""));

@@ -67,7 +67,6 @@ public class SelectDeviceViewActivity extends AppCompatActivity {
         binding.header.deviceTitle.setText(R.string.optic_bind);
         binding.header.imageButtonBack.setOnClickListener(v -> finish());
         status = NearbyStatusBinding.inflate(getLayoutInflater(), binding.lvNanoDevices, false);
-        status.discoveryArt.setClipToOutline(true);
         // Putting the visual above the results in the same list keeps both reachable in landscape.
         binding.lvNanoDevices.addHeaderView(status.getRoot(), null, false);
         nanoScanAdapter = new NanoScanAdapter(this, nanoDeviceList);

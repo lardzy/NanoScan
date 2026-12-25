@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="guide_header_min_height">48dp</dimen>
+    <dimen name="guide_nav_top">4dp</dimen>
+    <dimen name="guide_nav_bottom">4dp</dimen>
+</resources>
