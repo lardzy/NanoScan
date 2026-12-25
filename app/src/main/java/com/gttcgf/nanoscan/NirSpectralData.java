@@ -12,6 +12,11 @@ public class NirSpectralData implements Serializable {
     private static final long serialVersionUID = 1L;
     // Added without changing the legacy serial UID. Older records have no capture label.
     private String captureName, captureMode;
+    // Optional since 0.12. Float chart coordinates cannot reproduce the SDK grid hash.
+    // The original serial UID lets old measurements keep null/zero here.
+    private double[] captureWavelengths;
+    private int captureRepeats;
+    private String screeningIssue;
     private final String deviceMAC;
     // 光谱横坐标
     private final ArrayList<String> mXValues;
@@ -90,6 +95,19 @@ public class NirSpectralData implements Serializable {
 
     public String getCaptureName() { return captureName; }
     public String getCaptureMode() { return captureMode; }
+
+    public void recordAcquisition(String mode, int repeats, double[] wavelengths, String issue) {
+        captureMode = mode;
+        captureRepeats = repeats;
+        captureWavelengths = wavelengths == null ? null : wavelengths.clone();
+        screeningIssue = issue;
+    }
+
+    public double[] getCaptureWavelengths() {
+        return captureWavelengths == null ? null : captureWavelengths.clone();
+    }
+    public int getCaptureRepeats() { return captureRepeats; }
+    public String getScreeningIssue() { return screeningIssue; }
 
     public void setPredictResults(List<PredictResult> predictResults) {
         this.predictResults = predictResults;

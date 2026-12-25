@@ -2,12 +2,13 @@ package com.gttcgf.nanoscan.screening;
 
 import android.app.Instrumentation;
 import android.content.Context;
-import static com.gttcgf.nanoscan.VisualChecks.screenshot;
+import android.content.SharedPreferences;
 import android.content.Intent;
 import android.os.SystemClock;
 import android.view.View;
 import android.view.inspector.WindowInspector;
 import android.widget.EditText;
+import android.widget.ListView;
 import android.widget.TextView;
 
 import androidx.fragment.app.DialogFragment;
@@ -18,6 +19,8 @@ import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.filters.SdkSuppress;
 import androidx.test.platform.app.InstrumentationRegistry;
 
+import com.ISCSDK.ISCNIRScanSDK;
+import com.gttcgf.nanoscan.mEntry;
 import com.gttcgf.nanoscan.DeviceDetailsActivity;
 import com.gttcgf.nanoscan.DeviceItem;
 import com.gttcgf.nanoscan.NirSpectralData;
@@ -37,6 +40,7 @@ import org.junit.runner.RunWith;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -45,6 +49,8 @@ import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Predicate;
 
+import static com.gttcgf.nanoscan.VisualChecks.screenshot;
+import static com.gttcgf.nanoscan.VisualChecks.window;
 import static org.junit.Assert.*;
 
 @RunWith(AndroidJUnit4.class)
@@ -193,6 +199,136 @@ public final class DeviceLibraryTest {
         } finally {
             for (RecordStore.Entry entry : store.list()) if (entry.terms.contains(token)) store.delete(entry);
             context.deleteSharedPreferences(mac);
+        }
+    }
+
+    private NirSpectralData capture(String file, String date, String name) throws Exception {
+        R210Scan scan;
+        try (InputStream in = context.getAssets().open("r210/examples/" + file + ".csv")) {
+            scan = R210Scan.read(in);
+        }
+        ISCNIRScanSDK.ScanResults input = OfflineScreeningTest.sensorData(scan);
+        double[] wave = input.getWavelength();
+        NirSpectralData data = new NirSpectralData(mac, new ArrayList<>(), new ArrayList<>(),
+                new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), token);
+        for (int i = 0; i < wave.length; i++) {
+            float x = (float) wave[i];
+            int ref = input.getIntensity()[i], raw = input.getUncalibratedIntensity()[i];
+            data.getmIntensityFloat().add(new mEntry(x, raw));
+            data.getmReferenceFloat().add(new mEntry(x, ref));
+            data.getmReflectanceFloat().add(new mEntry(x, (float) raw / ref));
+            data.getmAbsorbanceFloat().add(new mEntry(x, (float) -Math.log10((double) raw / ref)));
+        }
+        data.labelCapture(name, scan.mode.name());
+        data.recordAcquisition(scan.mode.name(), scan.repeats, wave, null);
+        // Deterministic timestamps keep the three synthetic captures in separate files.
+        for (String property : Arrays.asList("dateTime", "fileNamePrefix")) {
+            java.lang.reflect.Field field = NirSpectralData.class.getDeclaredField(property);
+            field.setAccessible(true);
+            field.set(data, property.equals("dateTime") ? date : mac + "_" + date);
+        }
+        return data;
+    }
+
+    private ScreeningViewModel.State prediction(DeviceDetailsActivity a) {
+        return new ViewModelProvider(a).get(ScreeningViewModel.class).snapshot();
+    }
+
+    @Test @SdkSuppress(minSdkVersion = 29)
+    public void predictCardAndPlotThenAppendAndSaveACopy() throws Exception {
+        SharedPreferences settings = context.getSharedPreferences("default", Context.MODE_PRIVATE);
+        String key = context.getString(R.string.pref_user_phone_number);
+        String original = settings.getString(key, null);
+        String user = "test-" + token;
+        SpectralRepository repo = new SpectralRepository(context);
+        RecordStore archive = new RecordStore(context.getNoBackupFilesDir(), user);
+        DeviceItem local = new DeviceItem(user, 0, "NIR-R210", "NIR-R210", mac, "");
+        Intent intent = new Intent(context, DeviceDetailsActivity.class).putExtra("deviceItem", local);
+        NirSpectralData front = capture("column-01", "20261223_215429", "光谱 20261223_215429");
+        File raw = new File(new File(context.getFilesDir(), user),
+                context.getString(R.string.file_nirSpectralData, front.getFileNamePrefix()));
+        try {
+            settings.edit().putString(key, user).apply();
+            assertTrue(repo.saveSpectrum(user, front));
+            assertTrue(repo.saveSpectrum(user, capture("column-02", "20261223_215422", "样布 A · 反面")));
+            assertTrue(repo.saveSpectrum(user, capture("hadamard-01", "20261223_215415", "样布 B")));
+            byte[] before = Files.readAllBytes(raw.toPath());
+            try (ActivityScenario<DeviceDetailsActivity> scenario = ActivityScenario.launch(intent)) {
+                waitFor(scenario, "three raw records", a -> first(a) != null && list(a).getAdapter().getItemCount() == 3);
+                screenshot("record-cards");
+                scenario.onActivity(a -> assertTrue(first(a).findViewById(R.id.record_predict).performClick()));
+                waitFor(scenario, "card analysis", a -> prediction(a).result != null && prediction(a).progress == null);
+                scenario.onActivity(a -> {
+                    assertEquals(front.getCaptureName(), prediction(a).sample.name);
+                    assertFalse(prediction(a).saved);
+                    assertEquals(1, prediction(a).sample.size());
+                });
+                screenshot("record-single");
+                dialogButton(scenario, R.id.back);
+                waitFor(scenario, "return to records", a -> a.getSupportFragmentManager()
+                        .findFragmentByTag("r210.screen") == null && first(a) != null);
+                scenario.onActivity(a -> assertTrue(first(a).performClick()));
+                waitFor(scenario, "plot preview", a -> a.getSupportFragmentManager().findFragmentByTag("光谱预览") != null);
+                screenshot("record-plot");
+                dialogButton(scenario, R.id.preview_predict);
+                waitFor(scenario, "plot analysis", a -> a.getSupportFragmentManager()
+                        .findFragmentByTag("r210.screen") != null && prediction(a).progress == null);
+                dialogButton(scenario, R.id.record_append);
+                runner.waitForIdleSync();
+                screenshot("record-choose");
+                scenario.onActivity(a -> {
+                    android.view.ViewParent parent = window(R.id.record_title).getParent();
+                    while (parent != null && !(parent instanceof ListView)) parent = parent.getParent();
+                    assertTrue(parent instanceof ListView);
+                    ListView choices = (ListView) parent;
+                    assertEquals(1, choices.getCount());
+                    assertEquals("样布 A · 反面", ((SpectrumRecord) choices.getItemAtPosition(0)).name);
+                    assertTrue(choices.performItemClick(choices.getChildAt(0), 0, 0));
+                });
+                screenshot("record-confirm");
+                dialogButton(scenario, android.R.id.button1);
+                waitFor(scenario, "aggregate prediction", a -> prediction(a).progress == null
+                        && prediction(a).sample.size() == 2 && prediction(a).result.points.size() == 2);
+                assertTrue(archive.list().isEmpty());
+                screenshot("record-pair");
+                dialogButton(scenario, R.id.save);
+                runner.waitForIdleSync();
+                scenario.onActivity(a -> ((EditText) window(R.id.sample_name)).setText("样布 A · 正反面"));
+                screenshot("record-save");
+                dialogButton(scenario, android.R.id.button1);
+                waitFor(scenario, "save new archive", a -> prediction(a).saved && prediction(a).progress == null);
+                dialogButton(scenario, R.id.back);
+                waitFor(scenario, "three originals plus report", a -> list(a).getAdapter().getItemCount() == 4
+                        && first(a) != null && !first(a).findViewById(R.id.record_predict).isShown());
+                screenshot("record-complete");
+                assertEquals(1, archive.list().size());
+                Sample saved = archive.open(archive.list().get(0));
+                assertEquals(Sample.deviceKey(mac), saved.deviceId);
+                assertEquals(2, saved.size());
+                assertEquals("样布 A · 正反面", saved.name);
+                assertTrue(saved.labels.get(0).startsWith(front.getCaptureName()));
+                assertTrue(saved.labels.get(1).startsWith("样布 A · 反面"));
+                assertEquals(3, repo.loadSpectralIndex(user, mac).size());
+                assertArrayEquals(before, Files.readAllBytes(raw.toPath()));
+
+                menu(scenario, R.id.menu_search, false);
+                filter(scenario, front.getCaptureName() + " 仅采集", 1);
+                waitFor(scenario, "raw search result", a -> first(a) != null);
+                // Simulate loss of a payload between filtering and tapping. Do not show the prior sample.
+                Files.write(raw.toPath(), new byte[]{0});
+                scenario.onActivity(a -> assertTrue(first(a).findViewById(R.id.record_predict).performClick()));
+                dialogButton(scenario, android.R.id.button1);
+                waitFor(scenario, "library after a damaged file", a -> a.getSupportFragmentManager()
+                        .findFragmentByTag("r210.screen") == null && prediction(a).saved);
+                assertEquals(1, archive.list().size());
+            }
+        } finally {
+            settings.edit().putString(key, original).apply();
+            for (SpectrumRecord row : repo.records(user, local, Collections.singletonList(local))) {
+                repo.deleteSpectralRecord(user, row);
+            }
+            context.deleteFile(context.getString(R.string.file_userSpectralFileMap, user, mac));
+            new File(context.getFilesDir(), user).delete();
         }
     }
 

@@ -28,13 +28,16 @@ public final class SpectrumRecord {
 
     public final String name, date, detail, summary;
     public final String legacyFile, legacyMac;
+    final String captureMode;
+    final boolean knownR210;
     public final Scope scope;
     private final String keywords;
     private final long time;
     final RecordStore.Entry entry;
 
     private SpectrumRecord(String name, long time, String detail, String summary, String terms,
-                           Scope scope, RecordStore.Entry entry, String legacyFile, String legacyMac) {
+                           Scope scope, RecordStore.Entry entry, String legacyFile, String legacyMac,
+                           String captureMode, boolean knownR210) {
         this.name = name;
         this.time = time;
         date = time > 0 ? DATE.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault())) : "时间未知";
@@ -44,6 +47,8 @@ public final class SpectrumRecord {
         this.entry = entry;
         this.legacyFile = legacyFile;
         this.legacyMac = legacyMac;
+        this.captureMode = captureMode;
+        this.knownR210 = knownR210;
         keywords = normalize(name + " " + date + " " + detail + " " + summary + " " + terms);
     }
 
@@ -69,13 +74,18 @@ public final class SpectrumRecord {
             String detail = source + "  ·  " + e.mode + "  ·  " + e.count + " 条光谱";
             if (!e.status.isEmpty() && !"筛查完成".equals(e.status)) detail += "  ·  " + e.status;
             String terms = "本机快筛 " + e.terms + (e.count > 1 ? " 多点 整布" : " 单点");
-            records.add(new SpectrumRecord(e.name, e.time, detail, e.summary, terms, scope, e, null, null));
+            records.add(new SpectrumRecord(e.name, e.time, detail, e.summary, terms, scope, e, null, null, null, false));
         }
         return records;
     }
 
     public static SpectrumRecord legacy(String file, PredictionResultDescription prediction, String deviceName,
                                         String deviceMac, boolean current) {
+        return legacy(file, prediction, deviceName, deviceMac, current, deviceName);
+    }
+
+    public static SpectrumRecord legacy(String file, PredictionResultDescription prediction, String deviceName,
+                                        String deviceMac, boolean current, String originalName) {
         long time = 0;
         String timestamp = prediction.getDateTime();
         if (timestamp != null) {
@@ -87,18 +97,22 @@ public final class SpectrumRecord {
         }
         String result = prediction.getPredictResult();
         String name = prediction.getCaptureName();
+        boolean known = "NIR-R210".equalsIgnoreCase(originalName);
+        String mode = prediction.getCaptureMode();
         if (name != null && !name.isEmpty()) {
-            String mode = prediction.getCaptureMode();
-            String detail = deviceName + (mode == null || mode.isEmpty() ? "" : "  ·  " + mode) + "  ·  1 条光谱";
-            return new SpectrumRecord(name, time, detail, "仅采集光谱 · 未做预测", file + " 单点 原始光谱",
-                    current ? Scope.CURRENT : Scope.ALL, null, file, deviceMac);
+            String detail = deviceName + (mode == null || mode.isEmpty() ? "" : " · " + mode) + " · 单点";
+            return new SpectrumRecord(name, time, detail, "仅采集光谱", file + " 1 条光谱 原始光谱 未做预测",
+                    current ? Scope.CURRENT : Scope.ALL, null, file, deviceMac, mode, known);
         }
         return new SpectrumRecord("光谱 " + (timestamp == null ? file : timestamp),
-                time, deviceName + "  ·  旧版记录  ·  1 条光谱", result == null ? "" : result,
-                file + " 单点", current ? Scope.CURRENT : Scope.ALL, null, file, deviceMac);
+                time, deviceName + (mode == null || mode.isEmpty() ? "  ·  旧版记录" : "  ·  " + mode)
+                + "  ·  1 条光谱", result == null ? "" : result,
+                file + " 单点", current ? Scope.CURRENT : Scope.ALL, null, file, deviceMac, mode, known);
     }
 
     public boolean isQuick() { return entry != null; }
+
+    String pointLabel() { return name + " · " + date; }
 
     public boolean deleteSaved(File root, String account) {
         return isQuick() && new RecordStore(root, account).delete(entry);

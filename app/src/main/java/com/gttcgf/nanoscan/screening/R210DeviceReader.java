@@ -9,6 +9,15 @@ import java.nio.charset.StandardCharsets;
 public final class R210DeviceReader {
     private R210DeviceReader() {}
 
+    /** Preserve the capture label even for a spectrum that cannot be screened. */
+    public static String singleSectionMode() {
+        byte[] sections = ISCNIRScanSDK.ScanConfigInfo.numSections;
+        byte[] types = ISCNIRScanSDK.ScanConfigInfo.sectionScanType;
+        if (sections == null || sections.length == 0 || sections[0] != 1
+                || types == null || types.length == 0) return "";
+        return types[0] == 0 ? "Column" : types[0] == 1 ? "Hadamard" : "";
+    }
+
     public static R210Scan read(String model, ISCNIRScanSDK.ScanResults measured, int[] reference, byte[] error) {
         return read(model, measured, reference, error,
                 ISCNIRScanSDK.ScanConfigInfo.configName, ISCNIRScanSDK.ScanConfigInfo.numSections,

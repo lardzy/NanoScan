@@ -190,7 +190,8 @@ public class RecordStoreTest {
         List<SpectrumRecord> rows = Collections.singletonList(record);
         assertEquals("面料 012 正面", record.name);
         assertFalse(record.isQuick());
-        assertTrue(record.summary.contains("未做预测"));
+        assertEquals("仅采集光谱", record.summary);
+        assertEquals(1, SpectrumRecord.filter(rows, SpectrumRecord.Scope.CURRENT, "未做预测").size());
         assertEquals(1, SpectrumRecord.filter(rows, SpectrumRecord.Scope.CURRENT, "仅采集 012 正面 hada").size());
         assertTrue(SpectrumRecord.filter(rows, SpectrumRecord.Scope.CURRENT, "棉").isEmpty());
     }

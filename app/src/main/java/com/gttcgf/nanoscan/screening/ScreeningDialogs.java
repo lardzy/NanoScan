@@ -27,6 +27,7 @@ import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 
 import static com.gttcgf.nanoscan.screening.ScreenViews.*;
@@ -42,23 +43,42 @@ final class ScreeningDialogs {
             dialog.setMessage("尚未保存样品。完成筛查后点「保存」，就能在这里查看整布结果与各个测点。");
         } else {
             SimpleDateFormat time = new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.ROOT);
-            dialog.setAdapter(new BaseAdapter() {
-                @Override public int getCount() { return list.size(); }
-                @Override public RecordStore.Entry getItem(int position) { return list.get(position); }
-                @Override public long getItemId(int position) { return position; }
-                @Override public View getView(int index, View recycled, ViewGroup parent) {
-                    OpticHistoryRowBinding item = recycled == null
-                            ? OpticHistoryRowBinding.inflate(LayoutInflater.from(context), parent, false)
-                            : OpticHistoryRowBinding.bind(recycled);
-                    RecordStore.Entry entry = getItem(index);
-                    item.recordTitle.setText(entry.name);
-                    item.recordDetail.setText(context.getString(R.string.dialog_history_detail, entry.mode, entry.count));
-                    item.recordDate.setText(time.format(new Date(entry.time)));
-                    return item.getRoot();
-                }
-            }, (ignored, index) -> open.accept(list.get(index)));
+            rows(context, dialog, list, entry -> entry.name,
+                    entry -> context.getString(R.string.dialog_history_detail, entry.mode, entry.count),
+                    entry -> time.format(new Date(entry.time)), open);
         }
         dialog.show();
+    }
+
+    static void points(Context context, List<SpectrumRecord> list, Consumer<SpectrumRecord> open) {
+        MaterialAlertDialogBuilder dialog = OpticDialogs.alert(context).setTitle(R.string.library_add_point)
+                .setNegativeButton(R.string.cancel, null);
+        if (list.isEmpty()) {
+            dialog.setMessage("没有可追加的记录。请用同一台仪器、同一扫描模式采集并保存其他测点。");
+        } else {
+            rows(context, dialog, list, row -> row.name, row -> row.detail, row -> row.date, open);
+        }
+        dialog.show();
+    }
+
+    private static <T> void rows(Context context, MaterialAlertDialogBuilder dialog, List<T> list,
+                                 Function<T, String> title, Function<T, String> detail,
+                                 Function<T, String> date, Consumer<T> open) {
+        dialog.setAdapter(new BaseAdapter() {
+            @Override public int getCount() { return list.size(); }
+            @Override public T getItem(int position) { return list.get(position); }
+            @Override public long getItemId(int position) { return position; }
+            @Override public View getView(int index, View recycled, ViewGroup parent) {
+                OpticHistoryRowBinding item = recycled == null
+                        ? OpticHistoryRowBinding.inflate(LayoutInflater.from(context), parent, false)
+                        : OpticHistoryRowBinding.bind(recycled);
+                T entry = getItem(index);
+                item.recordTitle.setText(title.apply(entry));
+                item.recordDetail.setText(detail.apply(entry));
+                item.recordDate.setText(date.apply(entry));
+                return item.getRoot();
+            }
+        }, (ignored, index) -> open.accept(list.get(index)));
     }
 
     static void fibers(Context context, int given, IntConsumer commit) {

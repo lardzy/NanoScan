@@ -24,6 +24,7 @@ import java.util.List;
 
 /** Four original curves for capture-only and server-prediction records. */
 public class SpectralPreviewDialogFragment extends OpticPanelFragment {
+    static final String PREDICT = "spectral.preview.predict";
     private TabLayoutMediator tabs;
     private FragmentSpectralPreviewBinding binding;
 
@@ -42,8 +43,8 @@ public class SpectralPreviewDialogFragment extends OpticPanelFragment {
         Bundle args = requireArguments();
         NirSpectralData data = SpectralDataUtils.readNirSpectralDataFromFile(requireContext(),
                 args.getString("userPhoneNumber", ""), args.getString("fileName", ""));
-        if (data == null || data.getmAbsorbanceFloat() == null || data.getmReflectanceFloat() == null
-                || data.getmIntensityFloat() == null || data.getmReferenceFloat() == null) {
+        if (data == null || !(readable(data.getmAbsorbanceFloat()) || readable(data.getmReflectanceFloat())
+                || readable(data.getmIntensityFloat()) || readable(data.getmReferenceFloat()))) {
             binding.tvPreviewResult.setText(R.string.library_missing);
             binding.spectralTabLayout.setVisibility(View.GONE);
             binding.vpSpectralChartPages.setVisibility(View.GONE);
@@ -56,6 +57,13 @@ public class SpectralPreviewDialogFragment extends OpticPanelFragment {
             binding.tvPreviewResult.setText(getString(R.string.spectrum_predict_result_preview,
                     displayTime(data.getDateTime()), data.getPredictResultsDescription()));
         }
+        if (requireActivity() instanceof DeviceDetailsActivity) {
+            binding.previewPredict.setVisibility(View.VISIBLE);
+            binding.previewPredict.setOnClickListener(v -> {
+                dismiss();
+                getParentFragmentManager().setFragmentResult(PREDICT, args);
+            });
+        }
         int[] labels = { R.string.tab_absorbance, R.string.tab_reflectance,
                 R.string.tab_intensity, R.string.tab_Reference };
         List<ArrayList<mEntry>> series = Arrays.asList(data.getmAbsorbanceFloat(), data.getmReflectanceFloat(),
@@ -63,14 +71,23 @@ public class SpectralPreviewDialogFragment extends OpticPanelFragment {
         binding.vpSpectralChartPages.setAdapter(new FragmentStateAdapter(this) {
             @Override public int getItemCount() { return series.size(); }
             @NonNull @Override public Fragment createFragment(int index) {
-                return ScanResultLineChartFragment.newInstance(index,
-                        SpectralDataUtils.nirSpectralDataProcessor(series.get(index)));
+                ArrayList<mEntry> curve = series.get(index);
+                return ScanResultLineChartFragment.newInstance(index, readable(curve)
+                        ? SpectralDataUtils.nirSpectralDataProcessor(curve) : new ArrayList<>());
             }
         });
         tabs = new TabLayoutMediator(binding.spectralTabLayout, binding.vpSpectralChartPages,
                 (tab, index) -> tab.setText(labels[index]));
         tabs.attach();
         return binding.getRoot();
+    }
+
+    private static boolean readable(List<mEntry> curve) {
+        if (curve == null || curve.isEmpty()) return false;
+        for (mEntry point : curve) {
+            if (point == null || !Float.isFinite(point.getX()) || !Float.isFinite(point.getY())) return false;
+        }
+        return true;
     }
 
     private static String displayTime(String value) {

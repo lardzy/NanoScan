@@ -9,6 +9,7 @@ import android.widget.HorizontalScrollView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
+import com.gttcgf.nanoscan.R;
 import com.gttcgf.nanoscan.databinding.DialogScreeningBinding;
 import com.gttcgf.nanoscan.ui.OpticalView;
 import com.gttcgf.nanoscan.r210.FastScreening;
@@ -31,6 +32,7 @@ final class ScreeningPanel {
         void remove(int index);
         void nextSample();
         void appendMeasurement();
+        void appendRecord();
         void export();
         void copy();
     }
@@ -40,22 +42,25 @@ final class ScreeningPanel {
     private final ScreenViews ui;
     private final Actions action;
     private final boolean device;
+    private final boolean library;
     private boolean wide;
     private static final int[] BARS = {0xff2265d7, 0xff009587, 0xff8864ce, 0xffc07c1b, 0xffb45582};
 
-    ScreeningPanel(DialogScreeningBinding binding, Actions actions, boolean device) {
+    ScreeningPanel(DialogScreeningBinding binding, Actions actions, boolean device, boolean library) {
         this.binding = binding;
         binding.analysisArt.setScene(OpticalView.Scene.ANALYZE);
         body = binding.body;
         ui = new ScreenViews(body.getContext());
         action = actions;
         this.device = device;
+        this.library = library;
     }
 
     void show(ScreeningViewModel.State state, int selected) {
         Configuration window = body.getResources().getConfiguration();
         wide = window.orientation == Configuration.ORIENTATION_LANDSCAPE && window.screenWidthDp >= 560;
         boolean busy = state.progress != null;
+        binding.back.setEnabled(!library || !busy);
         binding.busy.setVisibility(busy ? View.VISIBLE : View.GONE);
         binding.progress.setText(state.progress);
         binding.history.setVisibility(device ? View.GONE : View.VISIBLE);
@@ -128,9 +133,15 @@ final class ScreeningPanel {
 
         LinearLayout bar = wide ? ui.group(true) : binding.actions;
         if (wide) ui.add(controls, bar, 14);
-        ui.flex(bar, ui.button(device ? "下一样品" : "新建样品", false, v -> action.nextSample()), 0);
+        boolean recorded = library && sample.source == Sample.Source.DEVICE;
+        ui.flex(bar, ui.button(device ? "下一样品" : recorded ? "返回记录" : "新建样品",
+                false, v -> action.nextSample()), 0);
         if (device) {
             ui.flex(bar, ui.button("追加测点", true, v -> action.appendMeasurement()), 10);
+        } else if (recorded && !sample.deviceId.isEmpty()) {
+            View append = ui.button(ui.context.getString(R.string.library_append), true, v -> action.appendRecord());
+            append.setId(R.id.record_append);
+            ui.flex(bar, append, 10);
         } else if (sample.source == Sample.Source.EXAMPLE) {
             if (sample.size() == 1) ui.flex(bar, ui.button("补齐双测点", true, v -> action.example(sample.mode(), true)), 10);
             else ui.flex(bar, ui.button(selected == 0 ? "查看单点" : "返回整布", true,

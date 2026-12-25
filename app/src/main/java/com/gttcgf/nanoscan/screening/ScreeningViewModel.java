@@ -15,6 +15,8 @@ import androidx.lifecycle.LifecycleOwner;
 import androidx.lifecycle.MutableLiveData;
 
 import com.gttcgf.nanoscan.data.repository.UserSessionRepository;
+import com.gttcgf.nanoscan.NirSpectralData;
+import com.gttcgf.nanoscan.tools.SpectralDataUtils;
 import com.gttcgf.nanoscan.r210.FastScreening;
 import com.gttcgf.nanoscan.r210.R210Scan;
 import com.gttcgf.nanoscan.ui.common.UiEvent;
@@ -54,19 +56,30 @@ public final class ScreeningViewModel extends AndroidViewModel {
     private static final State EMPTY = new State(null, null, false, null);
     private final Handler main = new Handler(Looper.getMainLooper());
     private final MutableLiveData<State> current = new MutableLiveData<>(EMPTY);
-    private final MutableLiveData<UiEvent<String>> messages = new MutableLiveData<>();
+    static final class Notice {
+        final String text;
+        final boolean returnToLibrary;
+
+        Notice(String text, boolean returnToLibrary) {
+            this.text = text;
+            this.returnToLibrary = returnToLibrary;
+        }
+    }
+
+    private final MutableLiveData<UiEvent<Notice>> messages = new MutableLiveData<>();
     private final MutableLiveData<UiEvent<List<RecordStore.Entry>>> history = new MutableLiveData<>();
     private final RecordStore store;
+    private final String account;
     private boolean cleared;
 
     public ScreeningViewModel(@NonNull Application app) {
         super(app);
-        String account = new UserSessionRepository(app).getCurrentSession().getPhoneNumber();
+        account = new UserSessionRepository(app).getCurrentSession().getPhoneNumber();
         store = new RecordStore(app.getNoBackupFilesDir(), account);
     }
 
     LiveData<State> state() { return current; }
-    LiveData<UiEvent<String>> messages() { return messages; }
+    LiveData<UiEvent<Notice>> messages() { return messages; }
     LiveData<UiEvent<List<RecordStore.Entry>>> history() { return history; }
     State snapshot() { return current.getValue(); }
     public boolean busy() { return snapshot().progress != null; }
@@ -79,6 +92,10 @@ public final class ScreeningViewModel extends AndroidViewModel {
     private interface Work { State execute() throws IOException; }
 
     private void run(String progress, Work work) {
+        run(progress, false, work);
+    }
+
+    private void run(String progress, boolean openingRecord, Work work) {
         if (busy()) return;
         State previous = snapshot();
         current.setValue(new State(previous.sample, previous.result, previous.saved, progress));
@@ -93,7 +110,8 @@ public final class ScreeningViewModel extends AndroidViewModel {
                     if (cleared) return;
                     current.setValue(previous);
                     String reason = detail == null ? "操作失败，请核对文件和仪器状态" : detail;
-                    messages.setValue(new UiEvent<>(reason + (previous.result != null ? "\n已保留上一次结果。" : "")));
+                    if (previous.result != null) reason += "\n已保留上一次结果。";
+                    messages.setValue(new UiEvent<>(new Notice(reason, openingRecord)));
                 });
             }
         });
@@ -204,12 +222,31 @@ public final class ScreeningViewModel extends AndroidViewModel {
         run("正在读取本机记录…", () -> analyze(store.open(entry), true));
     }
 
+    void recorded(SpectrumRecord row, R210Scan.Mode confirmed, boolean append) {
+        Sample previous = snapshot().sample;
+        run("正在本机预测光谱…", !append, () -> {
+            Application app = getApplication();
+            if (account.isEmpty() || !account.equals(new UserSessionRepository(app).getCurrentSession().getPhoneNumber())) {
+                throw new IllegalArgumentException("当前账号已更改，请重新打开仪器记录。");
+            }
+            NirSpectralData data = SpectralDataUtils.readNirSpectralDataFromFile(app, account, row.legacyFile);
+            R210Scan scan = RecordedScan.read(row, data, confirmed);
+            String device = Sample.deviceKey(row.legacyMac);
+            List<R210Scan> point = Collections.singletonList(scan);
+            List<String> labels = Collections.singletonList(row.pointLabel());
+            if (append && previous == null) throw new IllegalArgumentException("请先选择第一个测点。");
+            Sample sample = append ? previous.append(Sample.Source.DEVICE, point, labels, device)
+                    : new Sample(Sample.Source.DEVICE, row.name, point, labels, 0, device);
+            return analyze(sample, false);
+        });
+    }
+
     void export(Uri target) {
         State state = snapshot();
         if (target == null || state.sample == null) return;
         run("正在导出测点及报告…", () -> {
             RecordStore.write(getApplication().getContentResolver().openOutputStream(target), state.sample, state.result);
-            main.post(() -> { if (!cleared) messages.setValue(new UiEvent<>("光谱和报告已导出")); });
+            main.post(() -> { if (!cleared) messages.setValue(new UiEvent<>(new Notice("光谱和报告已导出", false))); });
             return state;
         });
     }

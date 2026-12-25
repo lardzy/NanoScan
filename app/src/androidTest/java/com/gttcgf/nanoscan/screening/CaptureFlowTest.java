@@ -33,6 +33,7 @@ import com.gttcgf.nanoscan.GeneralMessageDialogFragment;
 import com.gttcgf.nanoscan.R;
 import com.gttcgf.nanoscan.SpectralPreviewDialogFragment;
 import com.gttcgf.nanoscan.data.repository.SpectralRepository;
+import com.gttcgf.nanoscan.tools.SpectralDataUtils;
 import java.util.Collections;
 import java.util.List;
 import com.gttcgf.nanoscan.ScanViewActivity;
@@ -388,6 +389,15 @@ public final class CaptureFlowTest {
             assertEquals(1, rows.size());
             assertEquals(1, SpectrumRecord.filter(rows, SpectrumRecord.Scope.CURRENT, "A-210 反面").size());
             assertFalse(rows.get(0).isQuick());
+            SpectrumRecord capture = rows.get(0);
+            R210Scan restored = RecordedScan.read(capture,
+                    SpectralDataUtils.readNirSpectralDataFromFile(context, account, capture.legacyFile), null);
+            try (InputStream in = context.getAssets().open("r210/examples/column-02.csv")) {
+                R210Scan live = OfflineScreeningTest.sensor(R210Scan.read(in), false);
+                assertArrayEquals(live.csv(), restored.csv());
+                assertEquals(live.signalId, restored.signalId);
+                assertEquals(live.gridId, restored.gridId);
+            }
             Bundle args = new Bundle();
             args.putString("fileName", rows.get(0).legacyFile);
             args.putString("userPhoneNumber", account);

@@ -684,21 +684,31 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             return;
         }
         pendingCapture = nirSpectralData;
-        byte[] types = ISCNIRScanSDK.ScanConfigInfo.sectionScanType;
-        byte[] sections = ISCNIRScanSDK.ScanConfigInfo.numSections;
-        String mode = "";
-        if (sections != null && sections.length > 0 && sections[0] == 1 && types != null && types.length > 0) {
-            mode = types[0] == 0 ? "Column" : types[0] == 1 ? "Hadamard" : "";
-        }
-        pendingCapture.labelCapture("光谱 " + pendingCapture.getDateTime(), mode);
+        rememberAcquisition();
+        pendingCapture.labelCapture("光谱 " + pendingCapture.getDateTime(), pendingCapture.getCaptureMode());
         updateScreeningControls();
+    }
+
+    // Freeze the acquisition settings while they still belong to this scan. A different
+    // reference or connection must never change how a saved spectrum is interpreted.
+    private void rememberAcquisition() {
+        if (nirSpectralData == null) return;
+        try {
+            R210Scan scan = R210DeviceReader.read(model_name, Scan_Spectrum_Data, scanReference, errbyte);
+            double[] wave = new double[R210Scan.POINTS];
+            for (int i = 0; i < wave.length; i++) wave[i] = scan.wavelength(i);
+            nirSpectralData.recordAcquisition(scan.mode.name(), scan.repeats, wave, null);
+        } catch (IllegalArgumentException unsupported) {
+            // Keep all four curves available, including non-R210 measurements.
+            nirSpectralData.recordAcquisition(R210DeviceReader.singleSectionMode(), 0, null, unsupported.getMessage());
+        }
     }
 
     private void nameCapture() {
         NirSpectralData record = pendingCapture;
         if (!stage.interactive() || record == null || captureSaved || savingCapture || isDeviceScanning) return;
         OpticDialogs.sampleName(this, getString(R.string.save_capture),
-                "保存吸光度、反射率、光强和参比。可在「检索光谱」中按名称查找。", record.getCaptureName(), title -> {
+                "保留四条原始曲线。可在「本机记录」中查看，符合快筛条件的光谱可随时预测。", record.getCaptureName(), title -> {
             if (record != pendingCapture || savingCapture || captureSaved) return;
             record.labelCapture(title, record.getCaptureMode());
             savingCapture = true;
@@ -1721,6 +1731,7 @@ public class ScanViewActivity extends AppCompatActivity implements View.OnClickL
             if (offlineScan()) {
                 runLocalScreening();
             } else if (currentScanMethod == ScanMethod.ScanAndPredict) {
+                rememberAcquisition();
                 List<String[]> scanResultCSV = writeCSV(Scan_Spectrum_Data);
                 // Upload only when the operator explicitly selected the legacy server.
                 // 整合csv数据

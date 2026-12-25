@@ -80,7 +80,7 @@ public class OfflineScreeningTest {
         return new ISCNIRScanSDK.ScanResults(wave, reference, signal, 228);
     }
 
-    private static R210Scan sensor(R210Scan input, boolean localReference) {
+    static R210Scan sensor(R210Scan input, boolean localReference) {
         ISCNIRScanSDK.ScanResults measured = sensorData(input);
         int[] reference = measured.getIntensity();
         if (localReference) measured.setIntensity(new int[228]);

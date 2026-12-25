@@ -72,6 +72,16 @@ public final class R210Scan {
         return new R210Scan(mode, repeats, Arrays.copyOf(wavelength, POINTS), au, ref, src);
     }
 
+    /** An archived measurement has its own reference and AU. Never consult current SDK state. */
+    public static R210Scan fromRecord(Mode mode, int repeats, double[] wave, double[] au,
+                                      double[] reference, double[] sample) {
+        require(mode != null, "记录缺少扫描模式");
+        for (double[] column : new double[][]{wave, au, reference, sample}) {
+            require(column != null && column.length == POINTS, "仅支持完整的 228 点光谱记录");
+        }
+        return new R210Scan(mode, repeats, wave.clone(), au.clone(), reference.clone(), sample.clone());
+    }
+
     /** Canonical unlabelled CSV for local drafts, saved samples and export. */
     public byte[] csv() {
         StringBuilder out = new StringBuilder("***Scan Config Information***\nScan Config Type:,Slew,Num Section:,1\n");

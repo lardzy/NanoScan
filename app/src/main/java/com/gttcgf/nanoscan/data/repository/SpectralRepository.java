@@ -32,9 +32,14 @@ public class SpectralRepository {
 
     public List<SpectrumRecord> records(String account, DeviceItem device, List<DeviceItem> devices) {
         Map<String, String> names = new LinkedHashMap<>();
-        for (DeviceItem item : devices) names.put(item.getDeviceMac(), item.getDeviceName());
+        Map<String, String> originalNames = new LinkedHashMap<>();
+        for (DeviceItem item : devices) {
+            names.put(item.getDeviceMac(), item.getDeviceName());
+            originalNames.put(item.getDeviceMac(), item.getDeviceBluetoothName());
+        }
         String mac = device.getDeviceMac();
         names.put(mac, device.getDeviceName());
+        originalNames.put(mac, device.getDeviceBluetoothName());
         // Removing a pairing did not delete old spectra. Include those indexes in account-wide searches.
         String prefix = account + "_";
         String suffix = "_userSpectralFileMap.ser";
@@ -50,7 +55,7 @@ public class SpectralRepository {
             for (Map.Entry<String, PredictionResultDescription> legacy :
                     loadSpectralIndex(account, item.getKey()).entrySet()) {
                 rows.add(SpectrumRecord.legacy(legacy.getKey(), legacy.getValue(), item.getValue(),
-                        item.getKey(), mac.equalsIgnoreCase(item.getKey())));
+                        item.getKey(), mac.equalsIgnoreCase(item.getKey()), originalNames.get(item.getKey())));
             }
         }
         rows.sort(SpectrumRecord.NEWEST);

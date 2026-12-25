@@ -110,6 +110,7 @@ public class DeviceDetailsViewModel extends AndroidViewModel {
     }
 
     public LiveData<List<SpectrumRecord>> getRecords() { return rows; }
+    public List<SpectrumRecord> catalog() { return Collections.unmodifiableList(catalog); }
 
     public void filter(SpectrumRecord.Scope nextScope, String nextQuery) {
         scope = nextScope;

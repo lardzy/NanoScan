@@ -50,5 +50,14 @@
             android:id="@+id/vp_spectral_chart_pages"
             android:layout_width="match_parent"
             android:layout_height="300dp" />
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/preview_predict"
+            style="@style/OpticAction"
+            android:layout_margin="8dp"
+            android:text="@string/library_predict"
+            android:visibility="gone"
+            app:icon="@drawable/optic_wave"
+            app:iconGravity="textStart"
+            app:iconTint="@color/white" />
     </LinearLayout>
 </ScrollView>

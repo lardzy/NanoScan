@@ -31,7 +31,9 @@ import com.gttcgf.nanoscan.tools.DeviceUiUtils;
 import com.gttcgf.nanoscan.ui.state.DeviceDetailsUiState;
 import com.gttcgf.nanoscan.viewmodel.DeviceDetailsViewModel;
 
-public class DeviceDetailsActivity extends AppCompatActivity {
+import java.util.List;
+
+public class DeviceDetailsActivity extends AppCompatActivity implements ScreeningDialog.Library {
     private ActivityDeviceDetailsBinding binding;
     private DeviceDetailsViewModel viewModel;
     private RecentSpectralDataListAdapter adapter;
@@ -85,7 +87,7 @@ public class DeviceDetailsActivity extends AppCompatActivity {
     }
 
     private void initComponent() {
-        adapter = new RecentSpectralDataListAdapter(this::preview, this::confirmDelete);
+        adapter = new RecentSpectralDataListAdapter(this::preview, this::predict, this::confirmDelete);
         binding.rvRecentSpectralDataList.setLayoutManager(new LinearLayoutManager(this));
         binding.rvRecentSpectralDataList.setAdapter(adapter);
         binding.rvRecentSpectralDataList.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -119,6 +121,18 @@ public class DeviceDetailsActivity extends AppCompatActivity {
         manager.setFragmentResultListener(DeviceDetailsMenuDialogFragment.KEY, this,
                 (key, result) -> menuAction(result.getInt(DeviceDetailsMenuDialogFragment.ACTION)));
         manager.setFragmentResultListener(ScreeningDialog.RECORDS_CHANGED, this, (key, result) -> viewModel.refresh());
+        manager.setFragmentResultListener(SpectralPreviewDialogFragment.PREDICT, this, (key, result) -> {
+            String file = result.getString("fileName", "");
+            if (viewModel.getUserPhoneNumber().equals(result.getString("userPhoneNumber"))) {
+                for (SpectrumRecord row : savedSpectra()) {
+                    if (file.equals(row.legacyFile)) {
+                        predict(row);
+                        return;
+                    }
+                }
+            }
+            Toast.makeText(this, "记录已更改，请刷新后重试", Toast.LENGTH_SHORT).show();
+        });
     }
 
     private void setSearch(boolean search) {
@@ -225,6 +239,13 @@ public class DeviceDetailsActivity extends AppCompatActivity {
         hideKeyboard();
         if (record.isQuick()) ScreeningDialog.preview(this, record);
         else viewModel.openSpectrumPreview(record.legacyFile);
+    }
+
+    @Override public List<SpectrumRecord> savedSpectra() { return viewModel.catalog(); }
+
+    private void predict(SpectrumRecord record) {
+        hideKeyboard();
+        ScreeningDialog.predict(this, record);
     }
 
     private void confirmDelete(SpectrumRecord record) {
