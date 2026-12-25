@@ -270,8 +270,6 @@ public class DeviceDetailsActivity extends AppCompatActivity implements Screenin
             setSearch(true);
         } else if (action == R.id.menu_connect) {
             viewModel.openScan();
-        } else if (action == R.id.menu_motion) {
-            new SyncStyleDialogFragment().show(getSupportFragmentManager(), SyncStyleDialogFragment.KEY);
         } else if (action == R.id.menu_info) {
             modifyDeviceInformation();
         } else if (action == R.id.menu_reference) {

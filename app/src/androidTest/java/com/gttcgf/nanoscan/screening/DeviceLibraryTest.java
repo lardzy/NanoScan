@@ -33,8 +33,6 @@ import com.gttcgf.nanoscan.r210.FastScreening;
 import com.gttcgf.nanoscan.r210.R210Scan;
 import com.gttcgf.nanoscan.screening.SpectrumRecord.Scope;
 import com.gttcgf.nanoscan.viewmodel.DeviceDetailsViewModel;
-import com.gttcgf.nanoscan.ui.OpticalView;
-import com.gttcgf.nanoscan.ui.SyncStyle;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -205,41 +203,25 @@ public final class DeviceLibraryTest {
     }
 
     @Test @SdkSuppress(minSdkVersion = 29)
-    public void compareSyncStylesBeforeApplying() throws Exception {
-        SyncStyleSnapshot original = new SyncStyleSnapshot(context);
-        SyncStyle.BEAM.apply(context);
+    public void deviceMenuContainsOnlyInstrumentAndLibraryActions() {
         Intent intent = new Intent(context, DeviceDetailsActivity.class).putExtra("deviceItem", device);
         try (ActivityScenario<DeviceDetailsActivity> page = ActivityScenario.launch(intent)) {
-            menu(page, R.id.menu_motion, true);
-            waitFor(page, "style preview", a -> a.getSupportFragmentManager().findFragmentByTag("device.sync.style") != null);
-            screenshot("style-beam");
-            page.onActivity(a -> {
-                assertEquals(SyncStyle.BEAM, ((OpticalView) window(R.id.motion_preview)).getSyncStyle());
-                window(R.id.motion_orbit).performClick();
-                assertEquals(SyncStyle.ORBIT, ((OpticalView) window(R.id.motion_preview)).getSyncStyle());
-            });
-            assertEquals(SyncStyle.BEAM, SyncStyle.read(context));
+            page.onActivity(a -> assertTrue(a.findViewById(R.id.imageButton_menu).performClick()));
             page.recreate();
-            runner.waitForIdleSync();
-            screenshot("style-orbit");
+            waitFor(page, "device menu", a -> a.getSupportFragmentManager().findFragmentByTag("device.menu") != null);
             page.onActivity(a -> {
-                assertTrue(((android.widget.RadioButton) window(R.id.motion_orbit)).isChecked());
-                assertEquals(SyncStyle.ORBIT, ((OpticalView) window(R.id.motion_preview)).getSyncStyle());
+                View sheet = a.getSupportFragmentManager().findFragmentByTag("device.menu").requireView();
+                ArrayList<View> views = new ArrayList<>();
+                sheet.addTouchables(views);
+                List<Integer> actions = new ArrayList<>();
+                for (View v : views) {
+                    if (v instanceof android.widget.Button) actions.add(v.getId());
+                }
+                assertEquals(Arrays.asList(R.id.menu_search, R.id.menu_connect, R.id.menu_info,
+                        R.id.menu_reference, R.id.menu_forget, R.id.menu_cancel), actions);
+                assertTrue(sheet.findViewById(R.id.menu_cancel).performClick());
             });
-            dialogButton(page, R.id.motion_cancel);
-            assertEquals(SyncStyle.BEAM, SyncStyle.read(context));
-            menu(page, R.id.menu_motion, false);
-            page.onActivity(a -> window(R.id.motion_orbit).performClick());
-            dialogButton(page, R.id.motion_apply);
-            assertEquals(SyncStyle.ORBIT, SyncStyle.read(context));
-            page.recreate();
-            menu(page, R.id.menu_motion, false);
-            page.onActivity(a -> assertEquals(SyncStyle.ORBIT, ((OpticalView) window(R.id.motion_preview)).getSyncStyle()));
-            page.onActivity(a -> window(R.id.motion_beam).performClick());
-            dialogButton(page, R.id.motion_apply);
-            assertEquals(SyncStyle.BEAM, SyncStyle.read(context));
-        } finally {
-            original.restore();
+            waitFor(page, "menu closed", a -> a.getSupportFragmentManager().findFragmentByTag("device.menu") == null);
         }
     }
 

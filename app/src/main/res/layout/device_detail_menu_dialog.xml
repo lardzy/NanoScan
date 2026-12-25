@@ -19,9 +19,6 @@
             android:id="@+id/menu_connect" style="@style/LibraryMenuButton"
             android:text="@string/library_connect" app:icon="@drawable/baseline_add_link_24" />
         <com.google.android.material.button.MaterialButton
-            android:id="@+id/menu_motion" style="@style/LibraryMenuButton"
-            android:text="@string/sync_motion" app:icon="@drawable/optic_wave" />
-        <com.google.android.material.button.MaterialButton
             android:id="@+id/menu_info" style="@style/LibraryMenuButton"
             android:text="@string/library_info" app:icon="@drawable/baseline_info_outline_24" />
         <View android:layout_width="match_parent" android:layout_height="1dp"

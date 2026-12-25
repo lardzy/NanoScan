@@ -41,7 +41,6 @@ public final class OpticalArtworkTest {
             assertNull(inflater.inflate(R.layout.guide_page, null).findViewById(R.id.optics).getBackground());
             assertNull(inflater.inflate(R.layout.nearby_status, null).findViewById(R.id.discovery_art).getBackground());
             assertNull(inflater.inflate(R.layout.dialog_screening, null).findViewById(R.id.analysis_art).getBackground());
-            assertNull(inflater.inflate(R.layout.dialog_sync_style, null).findViewById(R.id.motion_preview).getBackground());
             View scan = inflater.inflate(R.layout.activity_scan_view, null);
             assertNull(scan.findViewById(R.id.motion_panel).getBackground());
             assertNull(scan.findViewById(R.id.optics).getBackground());
@@ -70,29 +69,26 @@ public final class OpticalArtworkTest {
         });
     }
 
-    @Test public void choosingOrbitChangesOnlyConnectionAndSync() throws Exception {
+    @Test public void connectionAndSyncRenderTheOrbitDirectly() throws Exception {
         onMain(() -> {
-            OpticalView optics = new OpticalView(context(), null);
-            optics.setActive(false);
-            assertEquals(SyncStyle.BEAM, optics.getSyncStyle());
-            int width = 688, height = 520;
-            optics.layout(0, 0, width, height);
-            Bitmap a = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            Bitmap b = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-            for (OpticalView.Scene scene : OpticalView.Scene.values()) {
-                optics.setScene(scene);
-                optics.setSyncStyle(SyncStyle.BEAM);
-                a.eraseColor(Color.TRANSPARENT);
-                optics.draw(new Canvas(a));
-                optics.setSyncStyle(SyncStyle.ORBIT);
-                b.eraseColor(Color.TRANSPARENT);
-                optics.draw(new Canvas(b));
-                boolean transfer = scene == OpticalView.Scene.CONNECT || scene == OpticalView.Scene.SYNC;
-                assertEquals(scene.name(), !transfer, a.sameAs(b));
-                checkArt(b, "B " + scene);
+            OpticalView view = new OpticalView(context(), null);
+            view.setActive(false);
+            int w = 688, h = 520;
+            view.layout(0, 0, w, h);
+            SpectralOrbit orbit = new SpectralOrbit(w, h, view.getResources().getDisplayMetrics().density);
+            Bitmap frame = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            Bitmap expected = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+            // The initial connection phase is fixed when system animations are off.
+            for (boolean syncing : new boolean[]{false, true}) {
+                if (syncing) view.setScene(OpticalView.Scene.SYNC);
+                frame.eraseColor(Color.TRANSPARENT);
+                expected.eraseColor(Color.TRANSPARENT);
+                view.draw(new Canvas(frame));
+                orbit.draw(new Canvas(expected), .18f, syncing);
+                assertTrue(syncing ? "sync orbit" : "connection orbit", frame.sameAs(expected));
             }
-            a.recycle();
-            b.recycle();
+            frame.recycle();
+            expected.recycle();
         });
     }
 

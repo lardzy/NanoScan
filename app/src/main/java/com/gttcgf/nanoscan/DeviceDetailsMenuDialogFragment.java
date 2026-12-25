@@ -28,7 +28,7 @@ public final class DeviceDetailsMenuDialogFragment extends BottomSheetDialogFrag
         DeviceDetailMenuDialogBinding menu = DeviceDetailMenuDialogBinding.inflate(inflater, parent, false);
         menu.menuTitle.setText(requireArguments().getString("name"));
         menu.menuCancel.setOnClickListener(v -> dismiss());
-        for (View item : new View[] { menu.menuSearch, menu.menuInfo, menu.menuConnect, menu.menuMotion,
+        for (View item : new View[] { menu.menuSearch, menu.menuInfo, menu.menuConnect,
                 menu.menuReference, menu.menuForget }) {
             item.setOnClickListener(v -> {
                 Bundle result = new Bundle();

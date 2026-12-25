@@ -40,7 +40,6 @@ import com.gttcgf.nanoscan.ScanViewActivity;
 import com.gttcgf.nanoscan.r210.R210Scan;
 import com.gttcgf.nanoscan.sdk.ScanSdkRepository;
 import com.gttcgf.nanoscan.ui.OpticalView;
-import com.gttcgf.nanoscan.ui.SyncStyle;
 
 import org.junit.Test;
 import org.junit.runner.RunWith;
@@ -151,23 +150,14 @@ public final class CaptureFlowTest {
         runner.waitForIdleSync();
     }
 
-    @Test public void savedSyncStyleReachesCalibrationAndReady() throws Exception {
-        SyncStyleSnapshot previous = new SyncStyleSnapshot(context);
-        SyncStyle selected = "A".equals(InstrumentationRegistry.getArguments().getString("syncStyle"))
-                ? SyncStyle.BEAM : SyncStyle.ORBIT;
-        selected.apply(context);
+    @Test public void orbitReachesCalibrationAndReadyWithoutStartingAScan() throws Exception {
         Transport transport = new Transport(context, new ISCNIRScanSDK.ScanResults[0]);
         interceptTransport(transport);
         try (ActivityScenario<ScanViewActivity> page = ActivityScenario.launch(scanIntent())) {
-            page.onActivity(host -> {
-                OpticalView view = host.findViewById(R.id.optics);
-                assertEquals(selected, view.getSyncStyle());
-            });
             connect(page, transport);
             assertEquals(0, transport.count);
         } finally {
             runner.useDefaultInterceptingActivityFactory();
-            previous.restore();
         }
     }
 
@@ -241,7 +231,6 @@ public final class CaptureFlowTest {
             assertMoving(page, motion);
             page.onActivity(host -> {
                 OpticalView optics = host.findViewById(R.id.optics);
-                optics.setSyncStyle(SyncStyle.ORBIT);
                 optics.setScene(OpticalView.Scene.SYNC);
             });
             SystemClock.sleep(480);
@@ -506,8 +495,8 @@ public final class CaptureFlowTest {
         });
         runner.waitForIdleSync();
         screenshot("calibration");
-        if (previewMotion() && InstrumentationRegistry.getArguments().containsKey("syncStyle")) {
-            // Equally paced mock traffic for the two comparison clips. Stay below the
+        if (previewMotion() && "true".equals(InstrumentationRegistry.getArguments().getString("replayPackets"))) {
+            // Paced mock traffic for the recorded demo. Stay below the
             // final matrix packet, which would ask the real SDK for its active config.
             for (int i = 0; i < 16; i++) {
                 holdForPreview(520);
